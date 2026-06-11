@@ -13,6 +13,8 @@ function initDB() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
+      email TEXT UNIQUE,
+      is_premium INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -47,7 +49,29 @@ function initDB() {
       PRIMARY KEY (user_id, date),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      token TEXT UNIQUE NOT NULL,
+      expires_at DATETIME NOT NULL,
+      used INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_plays (
+      user_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      play_count INTEGER DEFAULT 0,
+      PRIMARY KEY (user_id, date),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
   `);
+
+  try { db.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch {}
+  try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL"); } catch {}
+  try { db.exec("ALTER TABLE users ADD COLUMN is_premium INTEGER DEFAULT 0"); } catch {}
 
   const createUser = db.prepare(`
     INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, ?)
@@ -56,15 +80,15 @@ function initDB() {
   createUser.run("demo", bcrypt.hashSync("demo123", 10));
 }
 
-function createUser(username, passwordHash) {
+function createUser(username, passwordHash, email = null) {
   const stmt = db.prepare(
-    "INSERT INTO users (username, password_hash) VALUES (?, ?)"
+    "INSERT INTO users (username, password_hash, email) VALUES (?, ?, ?)"
   );
-  const result = stmt.run(username, passwordHash);
+  const result = stmt.run(username, passwordHash, email);
   db.prepare(
     "INSERT INTO user_stats (user_id) VALUES (?)"
   ).run(result.lastInsertRowid);
-  return { id: Number(result.lastInsertRowid), username };
+  return { id: Number(result.lastInsertRowid), username, email };
 }
 
 function getUserByUsername(username) {
@@ -72,7 +96,7 @@ function getUserByUsername(username) {
 }
 
 function getUserById(id) {
-  return db.prepare("SELECT id, username, created_at FROM users WHERE id = ?").get(id);
+  return db.prepare("SELECT id, username, email, created_at FROM users WHERE id = ?").get(id);
 }
 
 function getStats(userId) {
@@ -242,11 +266,53 @@ function setDailyWordForUser(userId, date, word) {
   db.prepare("INSERT OR REPLACE INTO daily_word (user_id, date, word) VALUES (?, ?, ?)").run(userId, date, word);
 }
 
+function getUserByEmail(email) {
+  return db.prepare("SELECT * FROM users WHERE email = ?").get(email);
+}
+
+function createResetToken(userId, token, expiresAt) {
+  db.prepare("INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)").run(userId, token, expiresAt);
+}
+
+function getResetByToken(token) {
+  return db.prepare("SELECT * FROM password_resets WHERE token = ? AND used = 0").get(token);
+}
+
+function markResetUsed(token) {
+  db.prepare("UPDATE password_resets SET used = 1 WHERE token = ?").run(token);
+}
+
+function updatePassword(userId, passwordHash) {
+  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, userId);
+}
+
+function setPremium(userId) {
+  db.prepare("UPDATE users SET is_premium = 1 WHERE id = ?").run(userId);
+}
+
+function getPremiumStatus(userId) {
+  const row = db.prepare("SELECT is_premium FROM users WHERE id = ?").get(userId);
+  return row ? row.is_premium === 1 : false;
+}
+
+function getDailyPlayCount(userId, date) {
+  const row = db.prepare("SELECT play_count FROM daily_plays WHERE user_id = ? AND date = ?").get(userId, date);
+  return row ? row.play_count : 0;
+}
+
+function incrementDailyPlayCount(userId, date) {
+  db.prepare(`
+    INSERT INTO daily_plays (user_id, date, play_count) VALUES (?, ?, 1)
+    ON CONFLICT(user_id, date) DO UPDATE SET play_count = play_count + 1
+  `).run(userId, date);
+}
+
 module.exports = {
   initDB,
   createUser,
   getUserByUsername,
   getUserById,
+  getUserByEmail,
   getStats,
   updateStats,
   mergeStats,
@@ -257,5 +323,13 @@ module.exports = {
   getNewWordCandidates,
   getAllWordMemory,
   getDailyWordForUser,
-  setDailyWordForUser
+  setDailyWordForUser,
+  createResetToken,
+  getResetByToken,
+  markResetUsed,
+  updatePassword,
+  setPremium,
+  getPremiumStatus,
+  getDailyPlayCount,
+  incrementDailyPlayCount
 };

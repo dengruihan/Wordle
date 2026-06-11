@@ -30,8 +30,11 @@ body{
 .icon-btn:hover{background:#e8e8e8;}
 .user-badge{
   font-size:13px;font-weight:600;padding:4px 10px;border-radius:12px;
-  background:var(--green);color:#fff;cursor:default;max-width:100px;
+  background:var(--green);color:#fff;cursor:default;max-width:120px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.user-badge.premium{
+  background:linear-gradient(135deg,#f6d365,#fda085);
 }
 .game-container{
   width:100%;max-width:500px;flex:1;display:flex;flex-direction:column;align-items:center;padding:0 16px;
@@ -189,6 +192,12 @@ body{
 .btn-sm:hover{background:var(--input-bg)}
 .btn-sm.primary{background:var(--green);color:#fff;border-color:var(--green)}
 
+.premium-badge{
+  display:inline-block;background:linear-gradient(135deg,#f6d365,#fda085);color:#fff;
+  font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;
+  letter-spacing:0.5px;vertical-align:middle;
+}
+
 @media(max-width:400px){
   .tile{width:48px;height:48px;font-size:24px}
   .key{height:44px;min-width:22px;font-size:11px;padding:0 4px}
@@ -234,7 +243,8 @@ body{
           <div style="font-weight:700" id="myAccountName">Not logged in</div>
           <div style="font-size:12px;color:#666" id="myAccountStats"></div>
         </div>
-        <div style="margin-left:auto">
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button class="btn-sm primary hidden" id="myUpgradeBtn" onclick="openPayment()">Upgrade</button>
           <button class="btn-sm" id="myLoginBtn" onclick="openAuth()">Login</button>
           <button class="btn-sm hidden" id="myLogoutBtn" onclick="doLogout()">Logout</button>
         </div>
@@ -322,13 +332,92 @@ body{
       <label for="authUser">Username</label>
       <input type="text" id="authUser" placeholder="Enter username" maxlength="20" autocomplete="username">
     </div>
+    <div class="input-group hidden" id="emailGroup">
+      <label for="authEmail">Email</label>
+      <input type="email" id="authEmail" placeholder="Enter email (optional)" autocomplete="email">
+    </div>
     <div class="input-group">
       <label for="authPass">Password</label>
       <input type="password" id="authPass" placeholder="Enter password" minlength="4" autocomplete="current-password">
     </div>
+    <div class="input-group hidden" id="captchaGroup">
+      <label id="captchaLabel">Verify: ? + ? = ?</label>
+      <input type="text" id="captchaAnswer" placeholder="Enter answer" autocomplete="off">
+    </div>
     <button class="btn-primary" id="authSubmit">Login</button>
     <button class="btn-secondary" id="authToggleMode">Create Account</button>
     <button id="authSkip" style="display:block;width:100%;padding:8px;border:none;background:transparent;color:#666;font-size:13px;cursor:pointer;margin-top:4px">Play without account</button>
+    <div id="forgotPasswordLink" style="text-align:center;margin-top:8px">
+      <a style="color:var(--green);cursor:pointer;font-size:13px" onclick="openForgotPassword()">Forgot password?</a>
+    </div>
+  </div>
+</div>
+
+<!-- Forgot Password Modal -->
+<div class="modal-overlay hidden" id="forgotModal">
+  <div class="modal">
+    <div class="modal-title">Reset Password</div>
+    <div class="form-error hidden" id="forgotError"></div>
+    <div id="forgotStep1">
+      <div class="input-group">
+        <label for="forgotEmail">Email</label>
+        <input type="email" id="forgotEmail" placeholder="Enter your registered email">
+      </div>
+      <button class="btn-primary" onclick="submitForgotPassword()">Send Reset Link</button>
+    </div>
+    <div id="forgotStep2" class="hidden">
+      <div style="text-align:center;color:#666;font-size:14px;margin-bottom:16px">
+        A reset link has been sent to your email.<br>Check your inbox and click the link to reset your password.
+      </div>
+      <div id="resetLinkDisplay" class="hidden" style="background:#f0f0f0;padding:12px;border-radius:8px;margin-bottom:16px;word-break:break-all;font-size:12px;color:#333"></div>
+    </div>
+    <button class="btn-secondary" onclick="document.getElementById('forgotModal').classList.add('hidden')">Close</button>
+  </div>
+</div>
+
+<!-- Reset Password Modal (from email link) -->
+<div class="modal-overlay hidden" id="resetModal">
+  <div class="modal">
+    <div class="modal-title">Set New Password</div>
+    <div class="form-error hidden" id="resetError"></div>
+    <div class="input-group">
+      <label for="resetPass">New Password</label>
+      <input type="password" id="resetPass" placeholder="Enter new password" minlength="4">
+    </div>
+    <div class="input-group">
+      <label for="resetPassConfirm">Confirm Password</label>
+      <input type="password" id="resetPassConfirm" placeholder="Confirm new password" minlength="4">
+    </div>
+    <button class="btn-primary" onclick="submitResetPassword()">Reset Password</button>
+    <button class="btn-secondary" onclick="document.getElementById('resetModal').classList.add('hidden')">Cancel</button>
+  </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal-overlay hidden" id="paymentModal">
+  <div class="modal">
+    <div class="modal-title">Upgrade to Premium</div>
+    <div style="margin-bottom:20px">
+      <div style="display:flex;gap:12px;margin-bottom:16px">
+        <div style="flex:1;padding:16px;border:2px solid var(--border);border-radius:12px;text-align:center">
+          <div style="font-weight:700;font-size:16px;margin-bottom:8px">Free</div>
+          <div style="font-size:24px;font-weight:700;color:var(--dark-gray)">$0</div>
+          <div style="font-size:12px;color:#666;margin-top:8px">3 games/day</div>
+          <div style="font-size:12px;color:#666">Basic SRS</div>
+        </div>
+        <div style="flex:1;padding:16px;border:2px solid var(--green);border-radius:12px;text-align:center;background:#f0f9f0">
+          <div style="font-weight:700;font-size:16px;color:var(--green);margin-bottom:8px">Premium</div>
+          <div style="font-size:24px;font-weight:700;color:var(--green)">$9.99</div>
+          <div style="font-size:12px;color:#666;margin-top:8px">Unlimited games</div>
+          <div style="font-size:12px;color:#666">Full SRS features</div>
+          <div style="font-size:12px;color:#666">Advanced stats</div>
+        </div>
+      </div>
+    </div>
+    <div class="form-error hidden" id="paymentError"></div>
+    <button class="btn-primary" onclick="submitPayment()" style="font-size:18px">Subscribe Now - $9.99</button>
+    <button class="btn-secondary" onclick="document.getElementById('paymentModal').classList.add('hidden')">Maybe Later</button>
+    <div style="text-align:center;font-size:11px;color:#999;margin-top:8px">Simulated payment for demo purposes</div>
   </div>
 </div>
 
@@ -762,6 +851,11 @@ async function submitGuess(guess) {
     return;
   }
 
+  if (dailyRemaining !== null && dailyRemaining <= 0 && state.guesses.length === 0) {
+    showLimitWarning();
+    return;
+  }
+
   if (serverOnline) {
     const result = await submitGuessServer(lower).catch(() => null);
     if (result && !result.valid) {
@@ -798,6 +892,7 @@ function recordWin() {
   saveStats();
   if (authToken) {
     apiFetch("/api/stats/update", { method: "POST", body: JSON.stringify({ stats: { played: 1, wins: 1, currentStreak: 1, maxStreak: 1, distribution: { [guessNum]: 1 } } }) }).catch(() => {});
+    recordPlay();
   }
   sendFeedback(guessNum, true);
 }
@@ -807,6 +902,7 @@ function recordLoss() {
   saveStats();
   if (authToken) {
     apiFetch("/api/stats/update", { method: "POST", body: JSON.stringify({ stats: { played: 1, wins: 0, currentStreak: 0, maxStreak: 0, distribution: {} } }) }).catch(() => {});
+    recordPlay();
   }
   sendFeedback(null, false);
 }
@@ -1037,6 +1133,14 @@ async function fetchNextWord() {
   nextBtn.textContent = "Loading...";
   nextBtn.disabled = true;
 
+  if (dailyRemaining !== null && dailyRemaining <= 0) {
+    document.getElementById("resultModal").classList.add("hidden");
+    showLimitWarning();
+    nextBtn.textContent = "Next Word";
+    nextBtn.disabled = false;
+    return;
+  }
+
   try {
     const data = await apiFetch("/api/word/next", {
       method: "POST",
@@ -1092,10 +1196,25 @@ function resetForNewWord(word) {
 
 // ─── Auth UI ─────────────────────────────────────────────────────────────────
 let authMode = "login"; // "login" | "register"
+let captchaA = 0, captchaB = 0, captchaOp = "+";
+
+function generateCaptcha() {
+  captchaA = Math.floor(Math.random() * 10) + 1;
+  captchaB = Math.floor(Math.random() * 10) + 1;
+  captchaOp = Math.random() > 0.5 ? "+" : "-";
+  if (captchaOp === "-" && captchaA < captchaB) [captchaA, captchaB] = [captchaB, captchaA];
+  document.getElementById("captchaLabel").textContent = `Verify: ${captchaA} ${captchaOp} ${captchaB} = ?`;
+  document.getElementById("captchaAnswer").value = "";
+}
+
+function verifyCaptcha() {
+  const answer = parseInt(document.getElementById("captchaAnswer").value);
+  const correct = captchaOp === "+" ? captchaA + captchaB : captchaA - captchaB;
+  return answer === correct;
+}
 
 function openAuth() {
   if (authUser) {
-    // Show user menu
     if (confirm("Logged in as " + authUser.username + ". Log out?")) {
       authToken = null; authUser = null; saveAuth();
       updateUserUI();
@@ -1110,24 +1229,42 @@ function openAuth() {
 }
 
 function updateAuthForm() {
-  document.getElementById("authTitle").textContent = authMode === "login" ? "Login" : "Create Account";
-  document.getElementById("authSubmit").textContent = authMode === "login" ? "Login" : "Register";
-  document.getElementById("authToggleMode").textContent = authMode === "login" ? "Create Account" : "Already have an account? Login";
+  const isRegister = authMode === "register";
+  document.getElementById("authTitle").textContent = isRegister ? "Create Account" : "Login";
+  document.getElementById("authSubmit").textContent = isRegister ? "Register" : "Login";
+  document.getElementById("authToggleMode").textContent = isRegister ? "Already have an account? Login" : "Create Account";
   document.getElementById("authError").classList.add("hidden");
+  document.getElementById("emailGroup").classList.toggle("hidden", !isRegister);
+  document.getElementById("captchaGroup").classList.toggle("hidden", !isRegister);
+  document.getElementById("forgotPasswordLink").classList.toggle("hidden", isRegister);
+  if (isRegister) generateCaptcha();
 }
 
 document.getElementById("authSubmit").addEventListener("click", async () => {
   const username = document.getElementById("authUser").value.trim();
   const password = document.getElementById("authPass").value;
+  const email = document.getElementById("authEmail").value.trim();
   const errEl = document.getElementById("authError");
 
   if (!username || !password) { errEl.textContent = "Please fill in all fields"; errEl.classList.remove("hidden"); return; }
   if (username.length < 2) { errEl.textContent = "Username must be at least 2 characters"; errEl.classList.remove("hidden"); return; }
   if (password.length < 4) { errEl.textContent = "Password must be at least 4 characters"; errEl.classList.remove("hidden"); return; }
 
+  if (authMode === "register") {
+    if (!verifyCaptcha()) {
+      errEl.textContent = "Incorrect captcha answer"; errEl.classList.remove("hidden");
+      generateCaptcha();
+      return;
+    }
+  }
+
   const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+  const body = authMode === "login"
+    ? { username, password }
+    : { username, password, email: email || undefined };
+
   try {
-    const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify({ username, password }) });
+    const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(body) });
     if (data.error) { errEl.textContent = data.error; errEl.classList.remove("hidden"); return; }
     authToken = data.token; authUser = data.user; saveAuth();
     updateUserUI();
@@ -1160,11 +1297,14 @@ function updateUserUI() {
   const badge = document.getElementById("userBadge");
   const btn = document.getElementById("authBtn");
   if (authUser) {
-    badge.textContent = authUser.username;
+    const premiumIcon = authUser.isPremium ? " ⭐" : "";
+    badge.textContent = authUser.username + premiumIcon;
     badge.classList.remove("hidden");
+    badge.classList.toggle("premium", !!authUser.isPremium);
     btn.classList.add("hidden");
   } else {
     badge.classList.add("hidden");
+    badge.classList.remove("premium");
     btn.classList.remove("hidden");
   }
   updateMyAccountUI();
@@ -1197,7 +1337,7 @@ function toggleTheme() {
 }
 
 // ─── Modal Close ─────────────────────────────────────────────────────────────
-["statsModal", "resultModal", "doneModal"].forEach(id => {
+["statsModal", "resultModal", "doneModal", "paymentModal", "forgotModal", "resetModal"].forEach(id => {
   document.getElementById(id).addEventListener("click", (e) => {
     if (e.target === e.currentTarget) e.currentTarget.classList.add("hidden");
   });
@@ -1249,17 +1389,24 @@ async function loadMyPage() {
 
 function updateMyAccountUI() {
   const name = document.getElementById('myAccountName');
-  const stats = document.getElementById('myAccountStats');
+  const statsEl = document.getElementById('myAccountStats');
   const loginBtn = document.getElementById('myLoginBtn');
   const logoutBtn = document.getElementById('myLogoutBtn');
   if (authUser) {
-    name.textContent = authUser.username;
-    stats.textContent = wordMemory.length + ' words learned';
+    const premiumTag = authUser.isPremium ? ' <span style="color:var(--green);font-size:11px">⭐ Premium</span>' : '';
+    name.innerHTML = authUser.username + premiumTag;
+    const limitText = dailyRemaining !== null ? ` | ${dailyRemaining} games left today` : '';
+    statsEl.textContent = wordMemory.length + ' words learned' + limitText;
     loginBtn.classList.add('hidden');
     logoutBtn.classList.remove('hidden');
+    const upgradeBtn = document.getElementById('myUpgradeBtn');
+    if (upgradeBtn) {
+      if (authUser.isPremium) { upgradeBtn.classList.add('hidden'); }
+      else { upgradeBtn.classList.remove('hidden'); }
+    }
   } else {
     name.textContent = 'Not logged in';
-    stats.textContent = '';
+    statsEl.textContent = '';
     loginBtn.classList.remove('hidden');
     logoutBtn.classList.add('hidden');
   }
@@ -1321,9 +1468,131 @@ function doLogout() {
   authToken = null; authUser = null; saveAuth();
   updateUserUI();
   wordMemory = [];
+  dailyRemaining = null;
   renderWordList();
   showToast("Logged out");
   switchTab('learn');
+}
+
+// ─── Forgot Password ────────────────────────────────────────────────────────
+
+function openForgotPassword() {
+  document.getElementById("authModal").classList.add("hidden");
+  document.getElementById("forgotStep1").classList.remove("hidden");
+  document.getElementById("forgotStep2").classList.add("hidden");
+  document.getElementById("forgotError").classList.add("hidden");
+  document.getElementById("forgotEmail").value = "";
+  document.getElementById("forgotModal").classList.remove("hidden");
+}
+
+async function submitForgotPassword() {
+  const email = document.getElementById("forgotEmail").value.trim();
+  const errEl = document.getElementById("forgotError");
+  if (!email) { errEl.textContent = "Please enter your email"; errEl.classList.remove("hidden"); return; }
+
+  try {
+    const data = await apiFetch("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+    if (data.error) { errEl.textContent = data.error; errEl.classList.remove("hidden"); return; }
+
+    document.getElementById("forgotStep1").classList.add("hidden");
+    document.getElementById("forgotStep2").classList.remove("hidden");
+
+    if (data.link) {
+      const linkDisplay = document.getElementById("resetLinkDisplay");
+      linkDisplay.classList.remove("hidden");
+      linkDisplay.innerHTML = '<strong>Reset Link (demo mode):</strong><br><a href="' + data.link + '" style="color:var(--green)">' + data.link + '</a>';
+    }
+  } catch { errEl.textContent = "Server not available"; errEl.classList.remove("hidden"); }
+}
+
+let resetToken = null;
+
+function openResetPassword(token) {
+  resetToken = token;
+  document.getElementById("resetPass").value = "";
+  document.getElementById("resetPassConfirm").value = "";
+  document.getElementById("resetError").classList.add("hidden");
+  document.getElementById("resetModal").classList.remove("hidden");
+}
+
+async function submitResetPassword() {
+  const pass = document.getElementById("resetPass").value;
+  const confirm = document.getElementById("resetPassConfirm").value;
+  const errEl = document.getElementById("resetError");
+
+  if (!pass || pass.length < 4) { errEl.textContent = "Password must be at least 4 characters"; errEl.classList.remove("hidden"); return; }
+  if (pass !== confirm) { errEl.textContent = "Passwords do not match"; errEl.classList.remove("hidden"); return; }
+
+  try {
+    const data = await apiFetch("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token: resetToken, newPassword: pass })
+    });
+    if (data.error) { errEl.textContent = data.error; errEl.classList.remove("hidden"); return; }
+
+    document.getElementById("resetModal").classList.add("hidden");
+    showToast("Password reset successful! Please login.");
+    resetToken = null;
+    window.history.replaceState({}, document.title, "/");
+  } catch { errEl.textContent = "Server not available"; errEl.classList.remove("hidden"); }
+}
+
+// ─── Payment ────────────────────────────────────────────────────────────────
+
+function openPayment() {
+  document.getElementById("paymentError").classList.add("hidden");
+  document.getElementById("paymentModal").classList.remove("hidden");
+}
+
+async function submitPayment() {
+  const errEl = document.getElementById("paymentError");
+  if (!authToken) { errEl.textContent = "Please login first"; errEl.classList.remove("hidden"); return; }
+
+  try {
+    const data = await apiFetch("/api/payment/subscribe", { method: "POST" });
+    if (data.error) { errEl.textContent = data.error; errEl.classList.remove("hidden"); return; }
+
+    if (authUser) authUser.isPremium = true;
+    document.getElementById("paymentModal").classList.add("hidden");
+    updateUserUI();
+    showToast("Welcome to Premium! Unlimited games unlocked.");
+  } catch { errEl.textContent = "Server not available"; errEl.classList.remove("hidden"); }
+}
+
+// ─── Daily Play Limit ───────────────────────────────────────────────────────
+
+let dailyRemaining = null;
+
+async function checkPlayLimit() {
+  if (!authToken || !serverOnline) return;
+  try {
+    const data = await apiFetch("/api/play/check");
+    dailyRemaining = data.remaining;
+    if (data.isPremium) dailyRemaining = null;
+  } catch {}
+}
+
+async function recordPlay() {
+  if (!authToken || !serverOnline) return;
+  try {
+    const data = await apiFetch("/api/play/record", { method: "POST" });
+    dailyRemaining = data.remaining;
+  } catch {}
+}
+
+function showLimitWarning() {
+  const msg = dailyRemaining !== null && dailyRemaining <= 0
+    ? "Daily limit reached! Upgrade to Premium for unlimited games."
+    : "Daily limit: " + dailyRemaining + " games remaining today.";
+
+  showToast(msg);
+
+  if (dailyRemaining !== null && dailyRemaining <= 0) {
+    setTimeout(() => openPayment(), 1500);
+  }
 }
 
 // ─── Init ────────────────────────────────────────────────────────────────────
@@ -1347,16 +1616,24 @@ async function fetchDailyWord() {
 async function init() {
   applyTheme(); updateUserUI(); showDebugAnswer(); renderAll();
   await checkServer();
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const resetParam = urlParams.get("reset");
+  if (resetParam) {
+    openResetPassword(resetParam);
+  }
+
   if (authToken && serverOnline) {
     await syncStats();
     await fetchDailyWord();
+    await checkPlayLimit();
   }
   if (state.gameStatus !== "playing") showResult();
   setInterval(async () => {
     const today = getToday();
     if (today !== state.date && state.gameStatus === "playing") {
       state = getDefaultState(); saveState(); renderAll();
-      if (authToken && serverOnline) fetchDailyWord();
+      if (authToken && serverOnline) { fetchDailyWord(); checkPlayLimit(); }
     }
     await checkServer();
   }, 10000);

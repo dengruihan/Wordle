@@ -3,7 +3,9 @@ const cors = require("cors");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const path = require("path");
+const crypto = require("crypto");
 const db = require("./db");
+const { sendResetEmail } = require("./mailer");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -513,7 +515,7 @@ app.post("/api/word/next", optionalAuth, (req, res) => {
 // ─── Auth Routes ──────────────────────────────────────────────────────────────
 
 app.post("/api/auth/register", (req, res) => {
-  const { username, password } = req.body;
+  const { username, password, email } = req.body;
   if (!username || !password) {
     return res.status(400).json({ error: "Username and password required" });
   }
@@ -523,6 +525,16 @@ app.post("/api/auth/register", (req, res) => {
   if (password.length < 4) {
     return res.status(400).json({ error: "Password must be at least 4 characters" });
   }
+  if (email) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: "Invalid email format" });
+    }
+    const existingEmail = db.getUserByEmail(email);
+    if (existingEmail) {
+      return res.status(409).json({ error: "Email already registered" });
+    }
+  }
 
   const existing = db.getUserByUsername(username);
   if (existing) {
@@ -530,10 +542,10 @@ app.post("/api/auth/register", (req, res) => {
   }
 
   const hash = bcrypt.hashSync(password, 10);
-  const user = db.createUser(username, hash);
+  const user = db.createUser(username, hash, email || null);
   const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: "30d" });
 
-  res.json({ token, user: { id: user.id, username: user.username } });
+  res.json({ token, user: { id: user.id, username: user.username, email: user.email } });
 });
 
 app.post("/api/auth/login", (req, res) => {
@@ -548,13 +560,15 @@ app.post("/api/auth/login", (req, res) => {
   }
 
   const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: "30d" });
-  res.json({ token, user: { id: user.id, username: user.username } });
+  const isPremium = db.getPremiumStatus(user.id);
+  res.json({ token, user: { id: user.id, username: user.username, email: user.email, isPremium } });
 });
 
 app.get("/api/auth/me", authMiddleware, (req, res) => {
   const user = db.getUserById(req.userId);
   if (!user) return res.status(404).json({ error: "User not found" });
-  res.json({ user });
+  const isPremium = db.getPremiumStatus(req.userId);
+  res.json({ user: { ...user, isPremium } });
 });
 
 // Word memory (learned words)
@@ -612,6 +626,86 @@ app.post("/api/stats/update", authMiddleware, (req, res) => {
 app.get("/api/leaderboard", (req, res) => {
   const leaderboard = db.getLeaderboard(20);
   res.json({ leaderboard });
+});
+
+// ─── Password Reset ─────────────────────────────────────────────────────────
+
+app.post("/api/auth/forgot-password", (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ error: "Email required" });
+
+  const user = db.getUserByEmail(email);
+  if (!user) return res.json({ ok: true, message: "If this email exists, a reset link has been sent." });
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  db.createResetToken(user.id, token, expiresAt);
+
+  const resetLink = `${req.protocol}://${req.get("host")}/?reset=${token}`;
+  sendResetEmail(email, resetLink).then(result => {
+    if (result.success) {
+      res.json({ ok: true, message: "Reset link sent to your email.", link: result.link || undefined });
+    } else {
+      res.status(500).json({ error: "Failed to send email. Please try again later." });
+    }
+  });
+});
+
+app.post("/api/auth/reset-password", (req, res) => {
+  const { token, newPassword } = req.body;
+  if (!token || !newPassword) return res.status(400).json({ error: "Token and new password required" });
+  if (newPassword.length < 4) return res.status(400).json({ error: "Password must be at least 4 characters" });
+
+  const reset = db.getResetByToken(token);
+  if (!reset) return res.status(400).json({ error: "Invalid or expired reset link" });
+
+  if (new Date(reset.expires_at) < new Date()) {
+    return res.status(400).json({ error: "Reset link has expired" });
+  }
+
+  const hash = bcrypt.hashSync(newPassword, 10);
+  db.updatePassword(reset.user_id, hash);
+  db.markResetUsed(token);
+
+  res.json({ ok: true, message: "Password reset successful" });
+});
+
+// ─── Payment ────────────────────────────────────────────────────────────────
+
+app.get("/api/payment/status", authMiddleware, (req, res) => {
+  const isPremium = db.getPremiumStatus(req.userId);
+  res.json({ isPremium });
+});
+
+app.post("/api/payment/subscribe", authMiddleware, (req, res) => {
+  db.setPremium(req.userId);
+  res.json({ ok: true, isPremium: true });
+});
+
+// ─── Daily Play Limit ───────────────────────────────────────────────────────
+
+const FREE_DAILY_LIMIT = 3;
+
+app.get("/api/play/check", optionalAuth, (req, res) => {
+  if (!req.userId) return res.json({ allowed: true, remaining: null });
+
+  const isPremium = db.getPremiumStatus(req.userId);
+  if (isPremium) return res.json({ allowed: true, remaining: null, isPremium: true });
+
+  const today = getToday();
+  const count = db.getDailyPlayCount(req.userId, today);
+  const remaining = Math.max(0, FREE_DAILY_LIMIT - count);
+
+  res.json({ allowed: remaining > 0, remaining, limit: FREE_DAILY_LIMIT });
+});
+
+app.post("/api/play/record", authMiddleware, (req, res) => {
+  const today = getToday();
+  db.incrementDailyPlayCount(req.userId, today);
+  const count = db.getDailyPlayCount(req.userId, today);
+  const isPremium = db.getPremiumStatus(req.userId);
+  const remaining = isPremium ? null : Math.max(0, FREE_DAILY_LIMIT - count);
+  res.json({ count, remaining });
 });
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
