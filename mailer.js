@@ -1,12 +1,35 @@
 const nodemailer = require("nodemailer");
 
-const transporter = nodemailer.createTransport({
+const smtpConfig = {
   host: process.env.SMTP_HOST || "smtp.qq.com",
   port: parseInt(process.env.SMTP_PORT || "465"),
-  secure: true,
+  secure: parseInt(process.env.SMTP_PORT || "465") === 465,
   auth: {
     user: process.env.SMTP_USER || "",
-    pass: process.env.SMTP_PASS || ""
+    pass: process.env.SMTP_PASS || "",
+    method: 'LOGIN'
+  }
+};
+
+console.log("[Mailer] SMTP Config:");
+console.log("  host:", smtpConfig.host);
+console.log("  port:", smtpConfig.port);
+console.log("  secure:", smtpConfig.secure);
+console.log("  user:", smtpConfig.auth.user);
+console.log("  pass:", smtpConfig.auth.pass ? smtpConfig.auth.pass.substring(0, 2) + "***" : "(empty)");
+
+const transporter = nodemailer.createTransport(smtpConfig);
+
+transporter.verify((err, success) => {
+  if (err) {
+    console.error("[Mailer] SMTP verify FAILED:");
+    console.error("  code:", err.code);
+    console.error("  command:", err.command);
+    console.error("  response:", err.response);
+    console.error("  responseCode:", err.responseCode);
+    console.error("  message:", err.message);
+  } else {
+    console.log("[Mailer] SMTP connection verified OK");
   }
 });
 
@@ -30,11 +53,21 @@ async function sendResetEmail(toEmail, resetLink) {
     `
   };
 
+  console.log("[Mailer] Sending email:");
+  console.log("  from:", mailOptions.from);
+  console.log("  to:", mailOptions.to);
+
   try {
-    await transporter.sendMail(mailOptions);
+    const info = await transporter.sendMail(mailOptions);
+    console.log("[Mailer] Sent OK, messageId:", info.messageId);
     return { success: true };
   } catch (err) {
-    console.error("[Mailer] Send failed:", err.message);
+    console.error("[Mailer] Send FAILED:");
+    console.error("  code:", err.code);
+    console.error("  command:", err.command);
+    console.error("  response:", err.response);
+    console.error("  responseCode:", err.responseCode);
+    console.error("  message:", err.message);
     return { success: false, error: err.message };
   }
 }
