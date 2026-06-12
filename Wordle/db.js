@@ -394,8 +394,15 @@ function getBooks(userId) {
   const books = db.prepare("SELECT * FROM vocab_books WHERE user_id = ? ORDER BY is_default DESC, created_at").all(userId);
   return books.map(b => {
     const count = db.prepare("SELECT COUNT(*) as cnt FROM vocab_book_words WHERE book_id = ?").get(b.id);
-    return { ...b, wordCount: count.cnt };
+    return { ...b, id: Number(b.id), wordCount: count.cnt };
   });
+}
+
+function getBookByIdAndUser(bookId, userId) {
+  const book = db.prepare("SELECT * FROM vocab_books WHERE id = ? AND user_id = ?").get(Number(bookId), userId);
+  if (!book) return null;
+  const count = db.prepare("SELECT COUNT(*) as cnt FROM vocab_book_words WHERE book_id = ?").get(book.id);
+  return { ...book, id: Number(book.id), wordCount: count.cnt };
 }
 
 function getBookWords(bookId) {
@@ -538,6 +545,7 @@ module.exports = {
   incrementDailyPlayCount,
   initDefaultBook,
   getBooks,
+  getBookByIdAndUser,
   getBookWords,
   createBook,
   deleteBook,

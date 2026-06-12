@@ -591,8 +591,13 @@ function enterApp(){
   navigate('home');
 }
 
+function resetAssocState(){
+  assocState = {phase:null, wordList:[], currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:10, selectedBook:null, books:[]};
+}
+
 function logout(){
   authToken = null; authUser = null; localStorage.removeItem(LS_TOKEN);
+  resetAssocState();
   $header.style.display = 'none';
   $bottomNav.style.display = 'none';
   renderAuth();
@@ -638,6 +643,7 @@ function renderAuthLogin(err){
       if(data.error) return renderAuthLogin(data.error);
       authToken = data.token; authUser = data.user;
       localStorage.setItem(LS_TOKEN, authToken);
+      resetAssocState();
       enterApp();
     }catch{renderAuthLogin('服务器不可用')}
   });
@@ -667,6 +673,7 @@ function renderAuthRegister(err){
       if(data.error) return renderAuthRegister(data.error);
       authToken = data.token; authUser = data.user;
       localStorage.setItem(LS_TOKEN, authToken);
+      resetAssocState();
       enterApp();
     }catch{renderAuthRegister('服务器不可用')}
   });
@@ -704,7 +711,7 @@ async function renderHome(){
   document.querySelectorAll('[data-action]').forEach(el => {
     el.addEventListener('click', () => {
       const a = el.dataset.action;
-      if(a === 'association' || a === 'emoji') {assocMode = a; navigate('association')}
+      if(a === 'association' || a === 'emoji') launchAssocMode(a)
       else if(a === 'detective') navigate('detective')
       else if(a === 'wordle') navigate('wordle')
     });
@@ -714,12 +721,34 @@ async function renderHome(){
 let assocMode = 'association';
 let assocState = {phase:null, wordList:[], currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:10, selectedBook:null, books:[]};
 
+function syncSelectedBook(){
+  if(!assocState.books.length){
+    assocState.selectedBook = null;
+    return;
+  }
+  const selectedId = Number(assocState.selectedBook);
+  const valid = assocState.books.some(b => b.id === selectedId);
+  if(!valid) assocState.selectedBook = assocState.books[0].id;
+}
+
+async function ensureAssocBooks(){
+  const data = await apiFetch('/api/vocab/books');
+  if(data.error) throw new Error(data.error);
+  assocState.books = data.books || [];
+  syncSelectedBook();
+  if(!assocState.selectedBook) throw new Error('暂无词汇书');
+  return assocState.books;
+}
+
+async function launchAssocMode(mode){
+  assocMode = mode;
+  currentPage = 'association';
+  updateBottomNav();
+  await startAssocMode(mode);
+}
+
 async function renderAssociationHome(){
-  try{
-    const data = await apiFetch('/api/vocab/books');
-    assocState.books = data.books || [];
-  }catch{assocState.books = []}
-  if(!assocState.selectedBook && assocState.books.length > 0) assocState.selectedBook = assocState.books[0].id;
+  try{await ensureAssocBooks()}catch{assocState.books = []; assocState.selectedBook = null}
   const curBook = assocState.books.find(b => b.id === assocState.selectedBook);
   const cbw = curBook ? curBook.wordCount : 0;
 
@@ -741,14 +770,17 @@ async function renderAssociationHome(){
 async function startAssocMode(mode){
   assocMode = mode;
   try{
+    await ensureAssocBooks();
     const data = await apiFetch('/api/vocab/books/' + assocState.selectedBook + '/words');
+    if(data.error) throw new Error(data.error);
     const words = data.words || [];
+    if(!words.length) return showToast('词汇书为空，请先添加单词');
     const cnt = Math.min(assocState.wordCount || 10, words.length);
     const sel = shuffle(words).slice(0, cnt).map(w => ({en:w.word_en, zh:w.word_zh}));
     assocState = {...assocState, phase:'learning', wordList:sel, currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:cnt};
     try{await apiFetch('/api/vocab/checkin', {method:'POST', body:JSON.stringify({date:getToday()})})}catch{}
     renderAssocLearning();
-  }catch{showToast('加载词汇书失败')}
+  }catch(e){showToast(e.message || '加载词汇书失败')}
 }
 
 const DEF_CACHE = {};

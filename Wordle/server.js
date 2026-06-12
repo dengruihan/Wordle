@@ -796,8 +796,12 @@ app.get("/api/vocab/books", authMiddleware, (req, res) => {
 });
 
 app.get("/api/vocab/books/:id/words", authMiddleware, (req, res) => {
-  const bookId = parseInt(req.params.id);
-  const book = db.getBooks(req.userId).find(b => b.id === bookId);
+  const bookId = parseInt(req.params.id, 10);
+  if (!Number.isFinite(bookId)) {
+    return res.status(400).json({ error: "Invalid book id" });
+  }
+  db.initDefaultBook(req.userId, TOEFL_WORDS);
+  const book = db.getBookByIdAndUser(bookId, req.userId);
   if (!book) return res.status(404).json({ error: "Book not found" });
   const words = db.getBookWords(bookId);
   res.json({ words });
