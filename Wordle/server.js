@@ -14,9 +14,48 @@ const JWT_SECRET = process.env.JWT_SECRET || "wordle-secret-key-change-in-produc
 
 db.initDB();
 
+const TOEFL_WORDS = [
+  {en:'abandon',zh:'放弃'},{en:'abundant',zh:'丰富的'},{en:'accumulate',zh:'积累'},{en:'accurate',zh:'精确的'},{en:'acquire',zh:'获得'},
+  {en:'adequate',zh:'足够的'},{en:'advocate',zh:'倡导'},{en:'ambiguous',zh:'模糊的'},{en:'analyze',zh:'分析'},{en:'annual',zh:'每年的'},
+  {en:'apparent',zh:'明显的'},{en:'assess',zh:'评估'},{en:'assume',zh:'假设'},{en:'available',zh:'可用的'},{en:'benefit',zh:'好处'},
+  {en:'capacity',zh:'能力'},{en:'challenge',zh:'挑战'},{en:'circumstance',zh:'环境'},{en:'clarify',zh:'澄清'},{en:'collapse',zh:'崩溃'},
+  {en:'compensate',zh:'补偿'},{en:'complex',zh:'复杂的'},{en:'component',zh:'组成部分'},{en:'concentrate',zh:'集中'},{en:'concept',zh:'概念'},
+  {en:'conclude',zh:'得出结论'},{en:'concrete',zh:'具体的'},{en:'conduct',zh:'进行'},{en:'confirm',zh:'确认'},{en:'conflict',zh:'冲突'},
+  {en:'consequence',zh:'后果'},{en:'considerable',zh:'相当大的'},{en:'constant',zh:'不变的'},{en:'consume',zh:'消耗'},{en:'contemporary',zh:'当代的'},
+  {en:'contradict',zh:'矛盾'},{en:'contribute',zh:'贡献'},{en:'conventional',zh:'传统的'},{en:'convince',zh:'使确信'},{en:'coordinate',zh:'协调'},
+  {en:'crucial',zh:'关键的'},{en:'decade',zh:'十年'},{en:'decline',zh:'下降'},{en:'demonstrate',zh:'展示'},{en:'derive',zh:'源于'},
+  {en:'diminish',zh:'减少'},{en:'distinct',zh:'不同的'},{en:'distinguish',zh:'区分'},{en:'diverse',zh:'多样的'},{en:'domestic',zh:'国内的'},
+  {en:'dominant',zh:'主导的'},{en:'dynamic',zh:'动态的'},{en:'efficient',zh:'高效的'},{en:'eliminate',zh:'消除'},{en:'emerge',zh:'出现'},
+  {en:'emphasis',zh:'强调'},{en:'enable',zh:'使能够'},{en:'enormous',zh:'巨大的'},{en:'establish',zh:'建立'},{en:'evaluate',zh:'评估'},
+  {en:'evident',zh:'明显的'},{en:'evolve',zh:'进化'},{en:'expand',zh:'扩展'},{en:'explicit',zh:'明确的'},{en:'feasible',zh:'可行的'},
+  {en:'flexible',zh:'灵活的'},{en:'fluctuate',zh:'波动'},{en:'focus',zh:'集中'},{en:'function',zh:'功能'},{en:'fundamental',zh:'基本的'},
+  {en:'generate',zh:'产生'},{en:'genuine',zh:'真正的'},{en:'global',zh:'全球的'},{en:'guarantee',zh:'保证'},{en:'harmony',zh:'和谐'},
+  {en:'highlight',zh:'强调'},{en:'hypothesis',zh:'假设'},{en:'identify',zh:'识别'},{en:'illustrate',zh:'说明'},{en:'impact',zh:'影响'},
+  {en:'implement',zh:'实施'},{en:'imply',zh:'暗示'},{en:'inevitable',zh:'不可避免的'},{en:'influence',zh:'影响'},{en:'initial',zh:'最初的'},
+  {en:'integrate',zh:'整合'},{en:'interpret',zh:'解释'},{en:'investigate',zh:'调查'},{en:'involve',zh:'涉及'},{en:'isolate',zh:'隔离'},
+  {en:'justify',zh:'证明'},{en:'launch',zh:'发射'},{en:'logical',zh:'逻辑的'},{en:'maintain',zh:'维持'},{en:'massive',zh:'大量的'},
+  {en:'mature',zh:'成熟的'},{en:'method',zh:'方法'},{en:'migrate',zh:'迁徙'},{en:'modify',zh:'修改'},{en:'negotiate',zh:'谈判'},
+  {en:'nevertheless',zh:'然而'},{en:'objective',zh:'目标'},{en:'obtain',zh:'获得'},{en:'obvious',zh:'明显的'},{en:'occupy',zh:'占据'},
+  {en:'option',zh:'选项'},{en:'outcome',zh:'结果'},{en:'participate',zh:'参与'},{en:'perceive',zh:'感知'},{en:'persist',zh:'坚持'},
+  {en:'perspective',zh:'观点'},{en:'phenomenon',zh:'现象'},{en:'potential',zh:'潜力'},{en:'precise',zh:'精确的'},{en:'predict',zh:'预测'},
+  {en:'preserve',zh:'保存'},{en:'previous',zh:'之前的'},{en:'principle',zh:'原则'},{en:'priority',zh:'优先'},{en:'procedure',zh:'程序'},
+  {en:'promote',zh:'促进'},{en:'qualified',zh:'合格的'},{en:'random',zh:'随机的'},{en:'range',zh:'范围'},{en:'rational',zh:'理性的'},
+  {en:'recover',zh:'恢复'},{en:'reduce',zh:'减少'},{en:'reflect',zh:'反映'},{en:'regulate',zh:'监管'},{en:'reject',zh:'拒绝'},
+  {en:'relevant',zh:'相关的'},{en:'reluctant',zh:'不情愿的'},{en:'rely',zh:'依赖'},{en:'represent',zh:'代表'},{en:'resolve',zh:'解决'},
+  {en:'resource',zh:'资源'},{en:'restore',zh:'恢复'},{en:'restrict',zh:'限制'},{en:'reveal',zh:'揭示'},{en:'revenue',zh:'收入'},
+  {en:'revise',zh:'修订'},{en:'schedule',zh:'日程'},{en:'secure',zh:'安全的'},{en:'significant',zh:'重要的'},{en:'similar',zh:'相似的'},
+  {en:'sophisticated',zh:'复杂的'},{en:'source',zh:'来源'},{en:'specific',zh:'具体的'},{en:'stable',zh:'稳定的'},{en:'strategy',zh:'策略'},
+  {en:'structure',zh:'结构'},{en:'subsequent',zh:'随后的'},{en:'substantial',zh:'大量的'},{en:'sufficient',zh:'足够的'},{en:'summarize',zh:'总结'},
+  {en:'temporary',zh:'暂时的'},{en:'tend',zh:'倾向'},{en:'therefore',zh:'因此'},{en:'thorough',zh:'彻底的'},{en:'transfer',zh:'转移'},
+  {en:'transform',zh:'转变'},{en:'transition',zh:'过渡'},{en:'trigger',zh:'触发'},{en:'ultimate',zh:'最终的'},{en:'undergo',zh:'经历'},
+  {en:'unique',zh:'独特的'},{en:'universal',zh:'普遍的'},{en:'valid',zh:'有效的'},{en:'vary',zh:'变化'},{en:'vast',zh:'广阔的'},
+  {en:'virtual',zh:'虚拟的'},{en:'visible',zh:'可见的'},{en:'vital',zh:'至关重要的'},{en:'vulnerable',zh:'脆弱的'},{en:'widespread',zh:'广泛的'},
+  {en:'withstand',zh:'承受'},{en:'yield',zh:'产出'}
+];
+
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname)));
+app.use(express.static(path.join(__dirname, '..')));
 
 // ─── Word List (server-side only) ─────────────────────────────────────────────
 
@@ -709,10 +748,168 @@ app.post("/api/play/record", authMiddleware, (req, res) => {
   res.json({ count, remaining });
 });
 
+// ─── User Dashboard ─────────────────────────────────────────────────────────
+
+function calcStreak(dates) {
+  if (!dates || !dates.length) return 0;
+  const set = new Set(dates);
+  let streak = 0;
+  let d = new Date();
+  const today = getToday();
+  if (!set.has(today)) d.setDate(d.getDate() - 1);
+  while (true) {
+    const s = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (set.has(s)) { streak++; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return streak;
+}
+
+app.get("/api/user/dashboard", authMiddleware, (req, res) => {
+  const checkIns = db.getCheckIns(req.userId);
+  const checkInDates = checkIns.map(c => c.date);
+  const streak = calcStreak(checkInDates);
+  const wordleStats = db.getStats(req.userId);
+  const detectiveStats = db.getDetectiveStats(req.userId);
+  const vocabAssoc = db.getVocabProgress(req.userId, 'association');
+  const vocabEmoji = db.getVocabProgress(req.userId, 'emoji');
+  const vocabLearned = vocabAssoc.length + vocabEmoji.length;
+  const vocabMastered = [...vocabAssoc, ...vocabEmoji].filter(v => v.total_reviews >= 3 && v.correct_reviews / (v.total_reviews || 1) >= 0.7).length;
+
+  res.json({
+    checkInDates,
+    streak,
+    totalSessions: checkIns.reduce((sum, c) => sum + c.sessions, 0),
+    wordleStats,
+    detectiveStats,
+    vocabLearned,
+    vocabMastered
+  });
+});
+
+// ─── Vocab Books (Alice Mode) ───────────────────────────────────────────────
+
+app.get("/api/vocab/books", authMiddleware, (req, res) => {
+  db.initDefaultBook(req.userId, TOEFL_WORDS);
+  const books = db.getBooks(req.userId);
+  res.json({ books });
+});
+
+app.get("/api/vocab/books/:id/words", authMiddleware, (req, res) => {
+  const bookId = parseInt(req.params.id);
+  const book = db.getBooks(req.userId).find(b => b.id === bookId);
+  if (!book) return res.status(404).json({ error: "Book not found" });
+  const words = db.getBookWords(bookId);
+  res.json({ words });
+});
+
+app.post("/api/vocab/books", authMiddleware, (req, res) => {
+  const { name } = req.body;
+  if (!name || name.trim().length === 0) {
+    return res.status(400).json({ error: "Book name required" });
+  }
+  try {
+    const book = db.createBook(req.userId, name.trim());
+    res.json({ book });
+  } catch (e) {
+    res.status(409).json({ error: "Book name already exists" });
+  }
+});
+
+app.delete("/api/vocab/books/:id", authMiddleware, (req, res) => {
+  const bookId = parseInt(req.params.id);
+  const deleted = db.deleteBook(bookId, req.userId);
+  if (!deleted) return res.status(400).json({ error: "Cannot delete default book or book not found" });
+  res.json({ ok: true });
+});
+
+app.post("/api/vocab/books/:id/words", authMiddleware, (req, res) => {
+  const bookId = parseInt(req.params.id);
+  const { en, zh } = req.body;
+  if (!en || !zh) return res.status(400).json({ error: "Both en and zh required" });
+  db.addWordToBook(bookId, en.trim(), zh.trim());
+  res.json({ ok: true });
+});
+
+app.delete("/api/vocab/books/:id/words/:word", authMiddleware, (req, res) => {
+  const bookId = parseInt(req.params.id);
+  const word = req.params.word;
+  const removed = db.removeWordFromBook(bookId, word);
+  if (!removed) return res.status(400).json({ error: "Cannot remove from default book" });
+  res.json({ ok: true });
+});
+
+// ─── Vocab Progress (Alice Mode) ────────────────────────────────────────────
+
+app.get("/api/vocab/progress/:mode", authMiddleware, (req, res) => {
+  const mode = req.params.mode;
+  if (!['association', 'emoji'].includes(mode)) {
+    return res.status(400).json({ error: "Invalid mode" });
+  }
+  const progress = db.getVocabProgress(req.userId, mode);
+  res.json({ progress });
+});
+
+app.post("/api/vocab/progress", authMiddleware, (req, res) => {
+  const { wordEn, wordZh, mode, associations, emoji } = req.body;
+  if (!wordEn || !wordZh || !mode) {
+    return res.status(400).json({ error: "wordEn, wordZh, mode required" });
+  }
+  db.upsertVocabProgress(req.userId, wordEn, wordZh, mode, associations || null, emoji || null);
+  res.json({ ok: true });
+});
+
+app.post("/api/vocab/review", authMiddleware, (req, res) => {
+  const { wordEn, mode, correct } = req.body;
+  if (!wordEn || !mode || correct === undefined) {
+    return res.status(400).json({ error: "wordEn, mode, correct required" });
+  }
+  db.updateVocabReview(req.userId, wordEn, mode, !!correct);
+  res.json({ ok: true });
+});
+
+// ─── Check-ins (Alice Mode) ─────────────────────────────────────────────────
+
+app.post("/api/vocab/checkin", authMiddleware, (req, res) => {
+  const { date } = req.body;
+  if (!date) return res.status(400).json({ error: "Date required" });
+  db.checkIn(req.userId, date);
+  res.json({ ok: true });
+});
+
+app.get("/api/vocab/checkins", authMiddleware, (req, res) => {
+  const checkIns = db.getCheckIns(req.userId);
+  res.json({ checkIns });
+});
+
+// ─── Detective Mode (Sean Mode) ─────────────────────────────────────────────
+
+app.get("/api/detective/stats", authMiddleware, (req, res) => {
+  const stats = db.getDetectiveStats(req.userId);
+  res.json({ stats });
+});
+
+app.post("/api/detective/session", authMiddleware, (req, res) => {
+  const { mode, score, correct, total, stars, combo } = req.body;
+  if (!mode || score === undefined || correct === undefined || total === undefined) {
+    return res.status(400).json({ error: "mode, score, correct, total required" });
+  }
+  const session = { mode, score, correct, total, stars: stars || 0, combo: combo || 0 };
+  db.addDetectiveSession(req.userId, session);
+  db.updateDetectiveStats(req.userId, session);
+  const stats = db.getDetectiveStats(req.userId);
+  res.json({ stats });
+});
+
+app.get("/api/detective/history", authMiddleware, (req, res) => {
+  const limit = parseInt(req.query.limit) || 10;
+  const history = db.getDetectiveHistory(req.userId, limit);
+  res.json({ history });
+});
+
 // ─── Start Server ─────────────────────────────────────────────────────────────
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Wordle server running at http://localhost:${PORT}`);
   console.log(`Default word: ${getDailyWord()}`);
-  console.log(`Demo user word: ${selectDailyWord(1)}`);
 });

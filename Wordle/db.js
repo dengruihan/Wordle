@@ -67,6 +67,71 @@ function initDB() {
       PRIMARY KEY (user_id, date),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS vocab_books (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      is_default INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(user_id, name),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS vocab_book_words (
+      book_id INTEGER NOT NULL,
+      word_en TEXT NOT NULL,
+      word_zh TEXT NOT NULL,
+      sort_order INTEGER DEFAULT 0,
+      PRIMARY KEY (book_id, word_en),
+      FOREIGN KEY (book_id) REFERENCES vocab_books(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS vocab_progress (
+      user_id INTEGER NOT NULL,
+      word_en TEXT NOT NULL,
+      word_zh TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      associations TEXT,
+      emoji TEXT,
+      total_reviews INTEGER DEFAULT 0,
+      correct_reviews INTEGER DEFAULT 0,
+      wrong_reviews INTEGER DEFAULT 0,
+      last_reviewed TEXT,
+      PRIMARY KEY (user_id, word_en, mode),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS check_ins (
+      user_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      sessions INTEGER DEFAULT 0,
+      PRIMARY KEY (user_id, date),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS detective_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      mode TEXT NOT NULL,
+      score INTEGER DEFAULT 0,
+      correct INTEGER DEFAULT 0,
+      total INTEGER DEFAULT 0,
+      stars INTEGER DEFAULT 0,
+      combo INTEGER DEFAULT 0,
+      played_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS detective_stats (
+      user_id INTEGER PRIMARY KEY,
+      total_cases INTEGER DEFAULT 0,
+      total_score INTEGER DEFAULT 0,
+      total_stars INTEGER DEFAULT 0,
+      best_combo INTEGER DEFAULT 0,
+      current_combo INTEGER DEFAULT 0,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
   `);
 
   try { db.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch {}
@@ -307,6 +372,145 @@ function incrementDailyPlayCount(userId, date) {
   `).run(userId, date);
 }
 
+// ─── Vocab Books (Alice Mode) ────────────────────────────────────────────────
+
+function initDefaultBook(userId, toeflWords) {
+  const existing = db.prepare("SELECT id FROM vocab_books WHERE user_id = ? AND is_default = 1").get(userId);
+  if (existing) return existing.id;
+  const stmt = db.prepare("INSERT INTO vocab_books (user_id, name, is_default) VALUES (?, ?, 1)");
+  const result = stmt.run(userId, "托福核心词汇");
+  const bookId = Number(result.lastInsertRowid);
+  const wordStmt = db.prepare("INSERT INTO vocab_book_words (book_id, word_en, word_zh, sort_order) VALUES (?, ?, ?, ?)");
+  const insertMany = db.transaction((words) => {
+    for (let i = 0; i < words.length; i++) {
+      wordStmt.run(bookId, words[i].en, words[i].zh, i);
+    }
+  });
+  insertMany(toeflWords);
+  return bookId;
+}
+
+function getBooks(userId) {
+  const books = db.prepare("SELECT * FROM vocab_books WHERE user_id = ? ORDER BY is_default DESC, created_at").all(userId);
+  return books.map(b => {
+    const count = db.prepare("SELECT COUNT(*) as cnt FROM vocab_book_words WHERE book_id = ?").get(b.id);
+    return { ...b, wordCount: count.cnt };
+  });
+}
+
+function getBookWords(bookId) {
+  return db.prepare("SELECT word_en, word_zh FROM vocab_book_words WHERE book_id = ? ORDER BY sort_order").all(bookId);
+}
+
+function createBook(userId, name) {
+  const stmt = db.prepare("INSERT INTO vocab_books (user_id, name) VALUES (?, ?)");
+  const result = stmt.run(userId, name);
+  return { id: Number(result.lastInsertRowid), name, is_default: 0 };
+}
+
+function deleteBook(bookId, userId) {
+  const book = db.prepare("SELECT * FROM vocab_books WHERE id = ? AND user_id = ?").get(bookId, userId);
+  if (!book || book.is_default) return false;
+  db.prepare("DELETE FROM vocab_books WHERE id = ? AND user_id = ?").run(bookId, userId);
+  return true;
+}
+
+function addWordToBook(bookId, wordEn, wordZh) {
+  const maxOrder = db.prepare("SELECT COALESCE(MAX(sort_order), 0) as max_order FROM vocab_book_words WHERE book_id = ?").get(bookId);
+  db.prepare("INSERT OR IGNORE INTO vocab_book_words (book_id, word_en, word_zh, sort_order) VALUES (?, ?, ?, ?)").run(bookId, wordEn, wordZh, maxOrder.max_order + 1);
+}
+
+function removeWordFromBook(bookId, wordEn) {
+  const book = db.prepare("SELECT is_default FROM vocab_books WHERE id = ?").get(bookId);
+  if (book && book.is_default) return false;
+  db.prepare("DELETE FROM vocab_book_words WHERE book_id = ? AND word_en = ?").run(bookId, wordEn);
+  return true;
+}
+
+function getBookWordCount(bookId) {
+  const result = db.prepare("SELECT COUNT(*) as cnt FROM vocab_book_words WHERE book_id = ?").get(bookId);
+  return result.cnt;
+}
+
+// ─── Vocab Progress (Alice Mode) ─────────────────────────────────────────────
+
+function getVocabProgress(userId, mode) {
+  return db.prepare("SELECT * FROM vocab_progress WHERE user_id = ? AND mode = ?").all(userId, mode);
+}
+
+function upsertVocabProgress(userId, wordEn, wordZh, mode, associations, emoji) {
+  db.prepare(`
+    INSERT INTO vocab_progress (user_id, word_en, word_zh, mode, associations, emoji, last_reviewed)
+    VALUES (?, ?, ?, ?, ?, ?, date('now'))
+    ON CONFLICT(user_id, word_en, mode) DO UPDATE SET
+      associations = excluded.associations,
+      emoji = excluded.emoji,
+      last_reviewed = date('now')
+  `).run(userId, wordEn, wordZh, mode, associations, emoji);
+}
+
+function updateVocabReview(userId, wordEn, mode, correct) {
+  if (correct) {
+    db.prepare(`
+      UPDATE vocab_progress SET total_reviews = total_reviews + 1, correct_reviews = correct_reviews + 1, last_reviewed = date('now')
+      WHERE user_id = ? AND word_en = ? AND mode = ?
+    `).run(userId, wordEn, mode);
+  } else {
+    db.prepare(`
+      UPDATE vocab_progress SET total_reviews = total_reviews + 1, wrong_reviews = wrong_reviews + 1, last_reviewed = date('now')
+      WHERE user_id = ? AND word_en = ? AND mode = ?
+    `).run(userId, wordEn, mode);
+  }
+}
+
+// ─── Check-ins (Alice Mode) ──────────────────────────────────────────────────
+
+function checkIn(userId, date) {
+  db.prepare(`
+    INSERT INTO check_ins (user_id, date, sessions) VALUES (?, ?, 1)
+    ON CONFLICT(user_id, date) DO UPDATE SET sessions = sessions + 1
+  `).run(userId, date);
+}
+
+function getCheckIns(userId) {
+  return db.prepare("SELECT date, sessions FROM check_ins WHERE user_id = ? ORDER BY date").all(userId);
+}
+
+// ─── Detective Mode (Sean Mode) ──────────────────────────────────────────────
+
+function getDetectiveStats(userId) {
+  let stats = db.prepare("SELECT * FROM detective_stats WHERE user_id = ?").get(userId);
+  if (!stats) {
+    db.prepare("INSERT INTO detective_stats (user_id) VALUES (?)").run(userId);
+    stats = { user_id: userId, total_cases: 0, total_score: 0, total_stars: 0, best_combo: 0, current_combo: 0 };
+  }
+  return stats;
+}
+
+function updateDetectiveStats(userId, session) {
+  const current = getDetectiveStats(userId);
+  db.prepare(`
+    UPDATE detective_stats SET
+      total_cases = total_cases + ?,
+      total_score = total_score + ?,
+      total_stars = total_stars + ?,
+      best_combo = MAX(best_combo, ?),
+      current_combo = ?
+    WHERE user_id = ?
+  `).run(session.total, session.score, session.stars, session.combo, session.combo, userId);
+}
+
+function addDetectiveSession(userId, session) {
+  db.prepare(`
+    INSERT INTO detective_sessions (user_id, mode, score, correct, total, stars, combo)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(userId, session.mode, session.score, session.correct, session.total, session.stars, session.combo);
+}
+
+function getDetectiveHistory(userId, limit) {
+  return db.prepare("SELECT * FROM detective_sessions WHERE user_id = ? ORDER BY played_at DESC LIMIT ?").all(userId, limit || 10);
+}
+
 module.exports = {
   initDB,
   createUser,
@@ -331,5 +535,22 @@ module.exports = {
   setPremium,
   getPremiumStatus,
   getDailyPlayCount,
-  incrementDailyPlayCount
+  incrementDailyPlayCount,
+  initDefaultBook,
+  getBooks,
+  getBookWords,
+  createBook,
+  deleteBook,
+  addWordToBook,
+  removeWordFromBook,
+  getBookWordCount,
+  getVocabProgress,
+  upsertVocabProgress,
+  updateVocabReview,
+  checkIn,
+  getCheckIns,
+  getDetectiveStats,
+  updateDetectiveStats,
+  addDetectiveSession,
+  getDetectiveHistory
 };
