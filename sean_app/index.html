@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Detective - 单词侦探</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Playfair+Display:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --noir-black: #08080c;
+            --noir-deep: #0e0e14;
+            --noir-card: #14141c;
+            --noir-surface: #1a1a24;
+            --noir-border: #2a2a36;
+            --sepia: #c9a96e;
+            --sepia-dim: #8a7244;
+            --sepia-bright: #e6c97a;
+            --crimson: #b83a3a;
+            --crimson-glow: #d44a4a;
+            --parchment: #e8dcc8;
+            --parchment-dim: #b8a88c;
+            --text-primary: #e2ddd4;
+            --text-secondary: #8a8490;
+            --text-dim: #5a5660;
+            --success: #4a8b5a;
+            --gold: #d4a017;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Crimson Text', Georgia, serif;
+            background: var(--noir-black);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 50% 0%, rgba(201,169,110,0.06) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 40% at 20% 100%, rgba(184,58,58,0.04) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            opacity: 0.025;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 16px 16px 60px;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            padding: 28px 0 20px;
+        }
+
+        .header::after {
+            content: '';
+            display: block;
+            width: 100px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--sepia-dim), transparent);
+            margin: 14px auto 0;
+        }
+
+        .header-icon {
+            font-size: 2em;
+            display: inline-block;
+            animation: pulse-glow 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { filter: drop-shadow(0 0 12px rgba(201,169,110,0.2)); transform: scale(1); }
+            50% { filter: drop-shadow(0 0 22px rgba(201,169,110,0.5)); transform: scale(1.05); }
+        }
+
+        .header h1 {
+            font-family: 'Playfair Display', serif;
+            font-weight: 900;
+            font-size: 1.7em;
+            letter-spacing: 0.04em;
+            color: var(--sepia);
+            text-shadow: 0 2px 16px rgba(201,169,110,0.15);
+            margin-top: 6px;
+        }
+
+        .header .tagline {
+            font-family: 'Special Elite', cursive;
+            color: var(--text-dim);
+            font-size: 0.72em;
+            margin-top: 4px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 12px 16px;
+            background: var(--noir-deep);
+            border: 1px solid var(--noir-border);
+            border-radius: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat { text-align: center; min-width: 56px; }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 1.2em;
+            color: var(--sepia-bright);
+            transition: all 0.3s;
+        }
+
+        .stat-value.combo { color: var(--crimson-glow); }
+        .stat-value.bump { animation: bumpNum 0.3s ease; }
+
+        @keyframes bumpNum {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4); }
+            100% { transform: scale(1); }
+        }
+
+        .stat-label {
+            font-family: 'Special Elite', cursive;
+            font-size: 0.6em;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-top: 2px;
+        }
+
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeIn 0.4s ease; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .menu-card {
+            background: var(--noir-card);
+            border: 1px solid var(--noir-border);
+            border-radius: 16px;
+            padding: 28px 22px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .menu-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--crimson), var(--sepia), var(--crimson));
+        }
+
+        .menu-card h2 {
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+            font-size: 1.3em;
+            color: var(--parchment);
+            margin-bottom: 6px;
+        }
+
+        .menu-card .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.9em;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .menu-btn {
+            display: block;
+            width: 100%;
+            padding: 14px 18px;
+            margin-bottom: 10px;
+            background: var(--noir-surface);
+            border: 1px solid var(--noir-border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: 'Crimson Text', serif;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.25s;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .menu-btn:last-child { margin-bottom: 0; }
+
+        .menu-btn::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 3px;
+            background: var(--sepia);
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+
+        .menu-btn:hover {
+            background: var(--noir-border);
+            border-color: var(--sepia-dim);
+            transform: translateX(3px);
+        }
+
+        .menu-btn:hover::before { opacity: 1; }
+
+        .btn-title { font-weight: 600; display: block; margin-bottom: 2px; }
+        .btn-desc { font-size: 0.8em; color: var(--text-dim); }
+        .btn-icon { float: right; font-size: 1.2em; margin-top: 6px; }
+
+        .case-file {
+            background: var(--noir-card);
+            border: 1px solid var(--noir-border);
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .case-file::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--crimson), var(--sepia));
+        }
+
+        .case-header {
+            padding: 16px 20px 12px;
+            border-bottom: 1px solid var(--noir-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .case-id {
+            font-family: 'Special Elite', cursive;
+            font-size: 0.7em;
+            color: var(--sepia-dim);
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .case-stars { display: flex; gap: 2px; }
+
+        .star {
+            width: 20px;
+            height: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85em;
+            opacity: 0.2;
+            transition: all 0.4s;
+        }
+
+        .star.earned {
+            opacity: 1;
+            filter: drop-shadow(0 0 5px rgba(212,160,23,0.5));
+            animation: starPop 0.4s ease;
+        }
+
+        @keyframes starPop {
+            0% { transform: scale(0.2) rotate(-30deg); opacity: 0; }
+            60% { transform: scale(1.3) rotate(5deg); }
+            100% { transform: scale(1) rotate(0); opacity: 1; }
+        }
+
+        .clue-area { padding: 18px 20px; }
+
+        .clue-slot { margin-bottom: 10px; }
+
+        .clue-label {
+            font-family: 'Special Elite', cursive;
+            font-size: 0.65em;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .clue-body {
+            background: var(--noir-surface);
+            border: 1px solid var(--noir-border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.95em;
+            line-height: 1.55;
+            color: var(--text-primary);
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+        }
+
+        .clue-body.revealed {
+            border-color: var(--sepia-dim);
+            background: linear-gradient(135deg, rgba(201,169,110,0.05), var(--noir-surface));
+            animation: clueReveal 0.5s ease;
+        }
+
+        .clue-body .locked-text {
+            color: var(--text-dim);
+            font-style: italic;
+            font-size: 0.85em;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            justify-content: center;
+            cursor: pointer;
+            padding: 4px 0;
+            transition: color 0.2s;
+            user-select: none;
+        }
+
+        .clue-body .locked-text:hover { color: var(--sepia-dim); }
+
+        @keyframes clueReveal {
+            from { opacity: 0; transform: translateX(-6px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .clue-origin { font-style: italic; color: var(--parchment-dim); }
+
+        .clue-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .clue-meta-tag {
+            background: rgba(201,169,110,0.1);
+            border: 1px solid rgba(201,169,110,0.2);
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75em;
+            color: var(--sepia);
+        }
+
+        .clue-word-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+
+        .clue-word-tag {
+            padding: 2px 9px;
+            border-radius: 16px;
+            font-size: 0.8em;
+            cursor: default;
+            transition: all 0.2s;
+        }
+
+        .clue-word-tag.synonym {
+            background: rgba(74,139,90,0.12);
+            border: 1px solid rgba(74,139,90,0.25);
+            color: #6dbb7a;
+        }
+
+        .clue-word-tag.antonym {
+            background: rgba(184,58,58,0.12);
+            border: 1px solid rgba(184,58,58,0.25);
+            color: var(--crimson-glow);
+        }
+
+        .clue-example { color: var(--parchment-dim); font-style: italic; }
+
+        .clue-example .blank {
+            display: inline-block;
+            min-width: 70px;
+            border-bottom: 2px solid var(--crimson);
+            margin: 0 2px;
+            text-align: center;
+            color: var(--crimson-glow);
+            font-weight: 600;
+            font-style: normal;
+        }
+
+        .clue-definition { color: var(--parchment); }
+
+        .answer-area { padding: 0 20px 20px; }
+
+        .answer-input-wrap { display: flex; gap: 8px; margin-bottom: 10px; }
+
+        .answer-input {
+            flex: 1;
+            padding: 13px 16px;
+            background: var(--noir-deep);
+            border: 2px solid var(--noir-border);
+            border-radius: 12px;
+            color: var(--parchment);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1em;
+            letter-spacing: 0.04em;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .answer-input:focus { border-color: var(--sepia-dim); }
+        .answer-input::placeholder { color: var(--text-dim); font-style: italic; font-family: 'Crimson Text', serif; }
+        .answer-input.correct { border-color: var(--success); background: rgba(74,139,90,0.06); }
+        .answer-input.wrong { border-color: var(--crimson); animation: shake 0.35s ease; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .btn-submit {
+            padding: 13px 20px;
+            background: linear-gradient(135deg, var(--sepia-dim), var(--sepia));
+            border: none;
+            border-radius: 12px;
+            color: var(--noir-black);
+            font-family: 'Special Elite', cursive;
+            font-size: 0.95em;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            transition: all 0.25s;
+            white-space: nowrap;
+        }
+
+        .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 5px 18px rgba(201,169,110,0.25); }
+        .btn-submit:disabled { opacity: 0.35; cursor: default; transform: none; box-shadow: none; }
+
+        .feedback-bar {
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            font-family: 'Special Elite', cursive;
+            font-size: 0.9em;
+            letter-spacing: 0.05em;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        .feedback-bar.show { display: block; animation: fadeIn 0.3s; }
+        .feedback-bar.correct { background: rgba(74,139,90,0.12); color: #6dbb7a; border: 1px solid rgba(74,139,90,0.25); }
+        .feedback-bar.wrong { background: rgba(184,58,58,0.1); color: var(--crimson-glow); border: 1px solid rgba(184,58,58,0.2); }
+
+        .skip-row {
+            text-align: center;
+            padding-top: 4px;
+        }
+
+        .btn-skip {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-family: 'Crimson Text', serif;
+            font-size: 0.88em;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            transition: color 0.2s;
+        }
+
+        .btn-skip:hover { color: var(--sepia-dim); }
+
+        .progress-dots {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            padding: 14px 0 6px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--noir-border);
+            transition: all 0.3s;
+        }
+
+        .dot.current { background: var(--sepia); box-shadow: 0 0 8px rgba(201,169,110,0.4); }
+        .dot.pass { background: var(--success); }
+        .dot.fail { background: var(--crimson); }
+
+        .result-card {
+            text-align: center;
+            padding: 32px 20px;
+        }
+
+        .result-card .result-icon {
+            font-size: 3em;
+            margin-bottom: 12px;
+            display: inline-block;
+        }
+
+        .result-card .result-score {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2em;
+            font-weight: 900;
+            color: var(--sepia-bright);
+            margin-bottom: 6px;
+        }
+
+        .result-card .result-msg {
+            font-family: 'Special Elite', cursive;
+            color: var(--text-secondary);
+            font-size: 0.9em;
+            margin-bottom: 6px;
+            letter-spacing: 0.05em;
+        }
+
+        .result-card .result-detail {
+            color: var(--text-dim);
+            font-size: 0.85em;
+            margin-bottom: 20px;
+        }
+
+        .result-bar {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .result-bar-item {
+            text-align: center;
+            padding: 10px 16px;
+            background: var(--noir-surface);
+            border: 1px solid var(--noir-border);
+            border-radius: 10px;
+            min-width: 80px;
+        }
+
+        .result-bar-item .rb-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 1.2em;
+        }
+
+        .result-bar-item .rb-label {
+            font-size: 0.7em;
+            color: var(--text-dim);
+            margin-top: 2px;
+            font-family: 'Special Elite', cursive;
+        }
+
+        .btn-restart {
+            padding: 13px 28px;
+            background: linear-gradient(135deg, var(--sepia-dim), var(--sepia));
+            border: none;
+            border-radius: 12px;
+            color: var(--noir-black);
+            font-family: 'Special Elite', cursive;
+            font-size: 1em;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .btn-restart:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(201,169,110,0.3); }
+
+        .btn-back {
+            display: inline-block;
+            margin-top: 12px;
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-family: 'Crimson Text', serif;
+            font-size: 0.88em;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .btn-back:hover { color: var(--sepia-dim); }
+
+        .history-card {
+            background: var(--noir-card);
+            border: 1px solid var(--noir-border);
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .history-card h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1em;
+            color: var(--parchment);
+            margin-bottom: 14px;
+        }
+
+        .history-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: var(--noir-surface);
+            border: 1px solid var(--noir-border);
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+
+        .history-row .h-date {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75em;
+            color: var(--text-dim);
+        }
+
+        .history-row .h-score {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            color: var(--sepia-bright);
+        }
+
+        .history-row .h-stars {
+            font-size: 0.8em;
+        }
+
+        .empty-hint {
+            text-align: center;
+            padding: 28px;
+            color: var(--text-dim);
+            font-style: italic;
+        }
+
+        .phonetic-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-audio {
+            padding: 4px 10px;
+            background: var(--noir-surface);
+            border: 1px solid var(--noir-border);
+            border-radius: 16px;
+            color: var(--sepia-dim);
+            font-size: 0.8em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-audio:hover { background: var(--noir-border); color: var(--sepia); }
+
+        .streak-fire {
+            display: inline-block;
+            animation: fireFlicker 0.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes fireFlicker {
+            0% { transform: scale(1) rotate(-2deg); }
+            100% { transform: scale(1.1) rotate(2deg); }
+        }
+
+        .answer-row-history {
+            margin-top: 8px;
+            padding: 8px 12px;
+            background: rgba(74,139,90,0.08);
+            border: 1px solid rgba(74,139,90,0.15);
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            color: #6dbb7a;
+            text-align: center;
+            animation: fadeIn 0.4s;
+        }
+
+        .btn-pronounce {
+            padding: 4px 12px;
+            background: rgba(201,169,110,0.1);
+            border: 1px solid rgba(201,169,110,0.2);
+            border-radius: 16px;
+            color: var(--sepia);
+            font-size: 0.78em;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Crimson Text', serif;
+        }
+
+        .btn-pronounce:hover { background: rgba(201,169,110,0.2); }
+
+        .streak-display {
+            text-align: center;
+            padding: 6px;
+            margin-bottom: 12px;
+        }
+
+        .streak-display .streak-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 1.4em;
+            color: var(--crimson-glow);
+        }
+
+        .streak-display .streak-label {
+            font-family: 'Special Elite', cursive;
+            font-size: 0.65em;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* ===== Auth (login system) ===== */
+        .auth-card {
+            background: var(--noir-card);
+            border: 1px solid var(--noir-border);
+            border-radius: 16px;
+            padding: 28px 24px;
+            position: relative;
+            overflow: hidden;
+            max-width: 420px;
+            margin: 0 auto;
+        }
+
+        .auth-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--crimson), var(--sepia), var(--crimson));
+        }
+
+        .auth-card h2 {
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+            font-size: 1.25em;
+            color: var(--parchment);
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        .auth-card .auth-sub {
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 0.85em;
+            font-style: italic;
+            margin-bottom: 20px;
+        }
+
+        .auth-field { margin-bottom: 14px; }
+
+        .auth-field label {
+            display: block;
+            font-family: 'Special Elite', cursive;
+            font-size: 0.65em;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+        }
+
+        .auth-field input, .auth-field select {
+            width: 100%;
+            padding: 12px 14px;
+            background: var(--noir-deep);
+            border: 2px solid var(--noir-border);
+            border-radius: 10px;
+            color: var(--parchment);
+            font-family: 'Crimson Text', serif;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .auth-field input:focus, .auth-field select:focus { border-color: var(--sepia-dim); }
+        .auth-field input::placeholder { color: var(--text-dim); font-style: italic; }
+
+        .auth-remember {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 4px 0 16px;
+            color: var(--text-secondary);
+            font-size: 0.9em;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .auth-remember input {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--sepia);
+            cursor: pointer;
+        }
+
+        .btn-auth {
+            display: block;
+            width: 100%;
+            padding: 13px;
+            background: linear-gradient(135deg, var(--sepia-dim), var(--sepia));
+            border: none;
+            border-radius: 12px;
+            color: var(--noir-black);
+            font-family: 'Special Elite', cursive;
+            font-size: 1em;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .btn-auth:hover { transform: translateY(-2px); box-shadow: 0 5px 18px rgba(201,169,110,0.25); }
+
+        .auth-links {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 14px;
+        }
+
+        .auth-links button {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-family: 'Crimson Text', serif;
+            font-size: 0.88em;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            transition: color 0.2s;
+        }
+
+        .auth-links button:hover { color: var(--sepia-dim); }
+
+        .auth-msg {
+            display: none;
+            text-align: center;
+            padding: 9px;
+            border-radius: 10px;
+            font-size: 0.88em;
+            margin-bottom: 14px;
+        }
+
+        .auth-msg.show { display: block; animation: fadeIn 0.3s; }
+        .auth-msg.error { background: rgba(184,58,58,0.1); color: var(--crimson-glow); border: 1px solid rgba(184,58,58,0.2); }
+        .auth-msg.ok { background: rgba(74,139,90,0.12); color: #6dbb7a; border: 1px solid rgba(74,139,90,0.25); }
+
+        .auth-question-display {
+            background: var(--noir-surface);
+            border: 1px solid var(--sepia-dim);
+            border-radius: 10px;
+            padding: 12px 14px;
+            color: var(--sepia);
+            font-style: italic;
+            margin-bottom: 14px;
+        }
+
+        .user-bar {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            font-size: 0.9em;
+            color: var(--text-secondary);
+        }
+
+        .user-bar.show { display: flex; }
+
+        .user-bar .user-name {
+            font-family: 'Special Elite', cursive;
+            color: var(--sepia);
+            letter-spacing: 0.05em;
+        }
+
+        .user-bar .btn-logout {
+            background: none;
+            border: 1px solid var(--noir-border);
+            border-radius: 14px;
+            padding: 3px 12px;
+            color: var(--text-dim);
+            font-family: 'Crimson Text', serif;
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .user-bar .btn-logout:hover { color: var(--crimson-glow); border-color: var(--crimson); }
+
+        @media (max-width: 480px) {
+            .app { padding: 10px 10px 50px; }
+            .stats-bar { gap: 12px; padding: 10px 12px; }
+            .case-header { padding: 12px 16px 10px; }
+            .clue-area { padding: 14px 16px; }
+            .answer-area { padding: 0 16px 16px; }
+            .menu-card { padding: 22px 16px; }
+            .header h1 { font-size: 1.4em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="header">
+            <div class="header-icon">🔍</div>
+            <h1>WORD DETECTIVE</h1>
+            <p class="tagline">Decode the Clues &middot; Crack the Word</p>
+        </div>
+
+        <div class="user-bar" id="user-bar">
+            <span>侦探：<span class="user-name" id="user-name-display"></span></span>
+            <button class="btn-logout" onclick="logout()">退出登录</button>
+        </div>
+
+        <!-- AUTH -->
+        <div class="screen" id="screen-auth">
+            <!-- 登录 -->
+            <div class="auth-card" id="auth-login">
+                <h2>侦探登录</h2>
+                <p class="auth-sub">出示证件，进入档案室</p>
+                <div class="auth-msg" id="login-msg"></div>
+                <div class="auth-field">
+                    <label>用户名</label>
+                    <input type="text" id="login-username" placeholder="输入用户名" autocomplete="username">
+                </div>
+                <div class="auth-field">
+                    <label>密码</label>
+                    <input type="password" id="login-password" placeholder="输入密码" autocomplete="current-password">
+                </div>
+                <label class="auth-remember">
+                    <input type="checkbox" id="remember-me" checked>
+                    记住用户名和密码（下次自动登录）
+                </label>
+                <button class="btn-auth" onclick="login()">登 录</button>
+                <div class="auth-links">
+                    <button onclick="showAuthForm('register')">注册新账号</button>
+                    <button onclick="showAuthForm('forgot')">忘记密码？</button>
+                </div>
+            </div>
+
+            <!-- 注册 -->
+            <div class="auth-card" id="auth-register" style="display:none">
+                <h2>注册新侦探</h2>
+                <p class="auth-sub">建立你的侦探档案</p>
+                <div class="auth-msg" id="register-msg"></div>
+                <div class="auth-field">
+                    <label>用户名</label>
+                    <input type="text" id="reg-username" placeholder="设置用户名">
+                </div>
+                <div class="auth-field">
+                    <label>密码</label>
+                    <input type="password" id="reg-password" placeholder="设置密码（至少 4 位）">
+                </div>
+                <div class="auth-field">
+                    <label>确认密码</label>
+                    <input type="password" id="reg-password2" placeholder="再次输入密码">
+                </div>
+                <div class="auth-field">
+                    <label>密保问题（用于找回密码）</label>
+                    <select id="reg-question">
+                        <option>你最喜欢的英文单词是什么？</option>
+                        <option>你的小学叫什么名字？</option>
+                        <option>你最喜欢的侦探角色是谁？</option>
+                        <option>你养的第一只宠物叫什么？</option>
+                    </select>
+                </div>
+                <div class="auth-field">
+                    <label>密保答案</label>
+                    <input type="text" id="reg-answer" placeholder="输入密保答案">
+                </div>
+                <button class="btn-auth" onclick="register()">注 册</button>
+                <div class="auth-links">
+                    <button onclick="showAuthForm('login')">← 返回登录</button>
+                </div>
+            </div>
+
+            <!-- 找回密码 -->
+            <div class="auth-card" id="auth-forgot" style="display:none">
+                <h2>找回密码</h2>
+                <p class="auth-sub">回答密保问题，重置你的密码</p>
+                <div class="auth-msg" id="forgot-msg"></div>
+                <div class="auth-field">
+                    <label>用户名</label>
+                    <input type="text" id="forgot-username" placeholder="输入用户名">
+                </div>
+                <div id="forgot-step2" style="display:none">
+                    <div class="auth-question-display" id="forgot-question"></div>
+                    <div class="auth-field">
+                        <label>密保答案</label>
+                        <input type="text" id="forgot-answer" placeholder="输入密保答案">
+                    </div>
+                    <div class="auth-field">
+                        <label>新密码</label>
+                        <input type="password" id="forgot-newpass" placeholder="设置新密码（至少 4 位）">
+                    </div>
+                </div>
+                <button class="btn-auth" id="forgot-btn" onclick="forgotNext()">下一步</button>
+                <div class="auth-links">
+                    <button onclick="showAuthForm('login')">← 返回登录</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-bar" id="stats-bar">
+            <div class="stat">
+                <div class="stat-value" id="s-total">0</div>
+                <div class="stat-label">Cases</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="s-score">0</div>
+                <div class="stat-label">Score</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value combo" id="s-combo">0</div>
+                <div class="stat-label"><span class="streak-fire">🔥</span> Combo</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="s-stars">0</div>
+                <div class="stat-label">Stars</div>
+            </div>
+        </div>
+
+        <!-- MENU -->
+        <div class="screen" id="screen-menu">
+            <div class="menu-card">
+                <h2>Select Your Mission</h2>
+                <p class="subtitle">Each case is a word mystery.<br>Use the fewest clues to score big.</p>
+                <button class="menu-btn" onclick="startGame('daily')">
+                    <span class="btn-icon">📅</span>
+                    <span class="btn-title">Daily Cases</span>
+                    <span class="btn-desc">5 hand-picked words refreshed daily</span>
+                </button>
+                <button class="menu-btn" onclick="startGame('random')">
+                    <span class="btn-icon">🎲</span>
+                    <span class="btn-title">Random Investigation</span>
+                    <span class="btn-desc">10 random TOEFL words per round</span>
+                </button>
+                <button class="menu-btn" onclick="startGame('marathon')">
+                    <span class="btn-icon">🏃</span>
+                    <span class="btn-title">Endless Marathon</span>
+                    <span class="btn-desc">Keep going until you miss 3</span>
+                </button>
+            </div>
+            <div class="history-card" style="margin-top: 14px;">
+                <h3>Recent Cases</h3>
+                <div id="history-list"></div>
+            </div>
+        </div>
+
+        <!-- GAME -->
+        <div class="screen" id="screen-game">
+            <div class="case-file">
+                <div class="case-header">
+                    <span class="case-id" id="case-id">Case #1</span>
+                    <div class="case-stars" id="case-stars">
+                        <span class="star">⭐</span><span class="star">⭐</span><span class="star">⭐</span><span class="star">⭐</span><span class="star">⭐</span>
+                    </div>
+                </div>
+
+                <div class="streak-display" id="streak-display" style="display:none">
+                    <div class="streak-num" id="streak-num">x0</div>
+                    <div class="streak-label">Combo Streak</div>
+                </div>
+
+                <div class="clue-area" id="clue-area"></div>
+
+                <div class="answer-area">
+                    <div class="feedback-bar" id="feedback"></div>
+                    <div class="answer-input-wrap">
+                        <input type="text" class="answer-input" id="answer-input" placeholder="Type your answer..." autocomplete="off" spellcheck="false">
+                        <button class="btn-submit" id="btn-submit" onclick="submitAnswer()">Submit</button>
+                    </div>
+                    <div class="skip-row">
+                        <button class="btn-skip" onclick="skipWord()">Skip this case →</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="progress-dots" id="progress-dots"></div>
+        </div>
+
+        <!-- RESULT -->
+        <div class="screen" id="screen-result">
+            <div class="case-file">
+                <div class="result-card" id="result-card"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
+
+        const WORDS = [
+            'abandon','abstract','accumulate','adequate','advocate','allocate','ambiguous',
+            'analogy','anticipate','apparatus','arbitrary','articulate','assert','assess',
+            'attribute','authentic','autonomous','bias','bureaucracy','candid','capable',
+            'chronic','coherent','coincide','collaborate','compatible','compel','compensate',
+            'compile','complement','comprehensive','compromise','conceive','concurrent',
+            'conform','consent','consequent','consolidate','constitute','constrain',
+            'contemplate','contradict','controversy','conventional','convey','correlate',
+            'correspond','credible','criteria','crucial','cumulative','decade','decline',
+            'deduce','deficient','deliberate','demographic','depict','deplete','derive',
+            'designate','deteriorate','deviate','devise','dilemma','diminish','discourse',
+            'discrepancy','discrete','disperse','dispose','distinct','distort','diverse',
+            'doctrine','domain','dominant','duration','dynamic','elaborate','eliminate',
+            'embody','emerge','empirical','enable','encompass','endorse','enhance','enigma',
+            'ensure','entity','equivalent','erode','erratic','escalate','establish',
+            'evaluate','evident','evolve','exacerbate','exceed','exclude','execute','exhibit',
+            'exploit','explicit','facilitate','feasible','finite','fluctuate','formulate',
+            'foster','framework','fundamental','generate','genuine','hierarchy','hypothesis',
+            'identical','ideology','illustrate','immense','immune','impact','implement',
+            'implicit','impose','incentive','incidence','incline','incompatible','incorporate',
+            'indicate','induce','inevitable','infer','inherent','inhibit','initial','initiate',
+            'innovate','insight','inspect','instance','integrate','intense','interact',
+            'intermediate','interpret','intervene','intrinsic','invoke','isolate','justify',
+            'legitimate','leverage','liberal','likewise','linger','maintain','manipulate',
+            'marginal','mechanism','mediate','merely','migrate','minimal','modify','monitor',
+            'motivate','mutual','negate','negotiate','nevertheless','nonetheless','norm',
+            'notion','objective','obligate','obscure','obtain','offset','ongoing','optimal',
+            'orient','outcome','overlap','paradigm','paradox','parallel','parameter',
+            'participate','passive','perceive','persist','perspective','phenomenon','pioneer',
+            'plausible','portion','pose','potential','precede','precise','predict',
+            'predominant','preliminary','premise','prestige','presume','prevail','primarily',
+            'prior','proceed','profound','prohibit','promote','proportion','prospect',
+            'protocol','provoke','pursue','radical','random','ratio','rational','react',
+            'refine','regime','regulate','reinforce','relevant','reluctant','render',
+            'replenish','resemble','reside','resolve','respond','restore','restrict','retain',
+            'reveal','reverse','revise','revolution','rigid','rigorous','scenario','scope',
+            'sector','seek','sequence','shift','significant','simulate','simultaneous','sole',
+            'somewhat','speculate','sphere','spontaneous','stable','statistic','stimulate',
+            'strategy','structure','subordinate','subsequent','subsidy','substantial',
+            'substitute','subtle','sufficient','summarize','supplement','suppress','surplus',
+            'survive','suspend','sustain','symbol','synthesis','tangible','target','technique',
+            'temporary','tendency','terminate','theme','theory','thereby','thesis','threshold',
+            'thrive','tolerance','trace','tradition','transfer','transform','transit',
+            'transmit','transparent','trigger','trivial','ultimate','undergo','underlie',
+            'undermine','undertake','uniform','unique','utilize','valid','vary','version',
+            'via','violate','virtual','visible','vital','volume','voluntary','vulnerable',
+            'welfare','whereas','whereby','widespread','yield','eloquent','pragmatic',
+            'benevolent','diligent','tenacious','resilient','ubiquitous','ephemeral',
+            'meticulous','voracious','gregarious','ambiguous','lucid','candid','fervent',
+            'astute','obsolete','peripheral','rhetorical','robust','versatile',
+            'complacent','congenial','disparate','exemplary','imminent','innovative',
+            'juxtapose','mitigate','nuanced','paradigmatic','relinquish','scrutiny',
+            'tangible','unprecedented','volatile','watershed'
+        ];
+
+        // ===== 登录系统 =====
+        let currentUser = null;
+
+        function loadUsers() {
+            try { return JSON.parse(localStorage.getItem('wd_users')) || {}; }
+            catch { return {}; }
+        }
+
+        function saveUsers(users) {
+            localStorage.setItem('wd_users', JSON.stringify(users));
+        }
+
+        function showMsg(id, text, type) {
+            const el = document.getElementById(id);
+            el.textContent = text;
+            el.className = `auth-msg show ${type}`;
+        }
+
+        function clearMsgs() {
+            document.querySelectorAll('.auth-msg').forEach(el => el.className = 'auth-msg');
+        }
+
+        function showAuthForm(name) {
+            clearMsgs();
+            ['login', 'register', 'forgot'].forEach(f => {
+                document.getElementById('auth-' + f).style.display = (f === name) ? 'block' : 'none';
+            });
+            if (name === 'forgot') {
+                document.getElementById('forgot-step2').style.display = 'none';
+                document.getElementById('forgot-btn').textContent = '下一步';
+                document.getElementById('forgot-btn').onclick = forgotNext;
+                document.getElementById('forgot-username').value = '';
+                document.getElementById('forgot-username').disabled = false;
+                document.getElementById('forgot-answer').value = '';
+                document.getElementById('forgot-newpass').value = '';
+            }
+        }
+
+        function register() {
+            const username = document.getElementById('reg-username').value.trim();
+            const pass = document.getElementById('reg-password').value;
+            const pass2 = document.getElementById('reg-password2').value;
+            const question = document.getElementById('reg-question').value;
+            const answer = document.getElementById('reg-answer').value.trim();
+
+            if (!username) return showMsg('register-msg', '请输入用户名', 'error');
+            if (pass.length < 4) return showMsg('register-msg', '密码至少需要 4 位', 'error');
+            if (pass !== pass2) return showMsg('register-msg', '两次输入的密码不一致', 'error');
+            if (!answer) return showMsg('register-msg', '请填写密保答案，用于找回密码', 'error');
+
+            const users = loadUsers();
+            if (users[username]) return showMsg('register-msg', '该用户名已被注册', 'error');
+
+            users[username] = { password: pass, question, answer };
+            saveUsers(users);
+
+            showAuthForm('login');
+            document.getElementById('login-username').value = username;
+            document.getElementById('login-password').value = '';
+            showMsg('login-msg', '注册成功！请登录', 'ok');
+        }
+
+        function login() {
+            const username = document.getElementById('login-username').value.trim();
+            const pass = document.getElementById('login-password').value;
+            const users = loadUsers();
+
+            if (!users[username] || users[username].password !== pass) {
+                return showMsg('login-msg', '用户名或密码错误', 'error');
+            }
+
+            if (document.getElementById('remember-me').checked) {
+                localStorage.setItem('wd_remember', JSON.stringify({ username, password: pass }));
+            } else {
+                localStorage.removeItem('wd_remember');
+            }
+
+            enterApp(username);
+        }
+
+        function forgotNext() {
+            const username = document.getElementById('forgot-username').value.trim();
+            const users = loadUsers();
+            if (!users[username]) return showMsg('forgot-msg', '找不到该用户名', 'error');
+
+            clearMsgs();
+            document.getElementById('forgot-username').disabled = true;
+            document.getElementById('forgot-question').textContent = '密保问题：' + users[username].question;
+            document.getElementById('forgot-step2').style.display = 'block';
+            const btn = document.getElementById('forgot-btn');
+            btn.textContent = '重置密码';
+            btn.onclick = resetPassword;
+        }
+
+        function resetPassword() {
+            const username = document.getElementById('forgot-username').value.trim();
+            const answer = document.getElementById('forgot-answer').value.trim();
+            const newpass = document.getElementById('forgot-newpass').value;
+            const users = loadUsers();
+
+            if (answer.toLowerCase() !== users[username].answer.toLowerCase()) {
+                return showMsg('forgot-msg', '密保答案不正确', 'error');
+            }
+            if (newpass.length < 4) return showMsg('forgot-msg', '新密码至少需要 4 位', 'error');
+
+            users[username].password = newpass;
+            saveUsers(users);
+            localStorage.removeItem('wd_remember');
+
+            document.getElementById('forgot-username').disabled = false;
+            showAuthForm('login');
+            document.getElementById('login-username').value = username;
+            document.getElementById('login-password').value = '';
+            showMsg('login-msg', '密码已重置，请用新密码登录', 'ok');
+        }
+
+        function enterApp(username) {
+            currentUser = username;
+            state = loadState();
+            document.getElementById('user-name-display').textContent = username;
+            document.getElementById('user-bar').classList.add('show');
+            document.getElementById('stats-bar').style.display = 'flex';
+            showScreen('screen-menu');
+            updateStatsUI();
+            renderHistory();
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('wd_remember');
+            document.getElementById('user-bar').classList.remove('show');
+            document.getElementById('stats-bar').style.display = 'none';
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+            clearMsgs();
+            showAuthForm('login');
+            showScreen('screen-auth');
+        }
+
+        function initAuth() {
+            document.getElementById('stats-bar').style.display = 'none';
+            try {
+                const saved = JSON.parse(localStorage.getItem('wd_remember'));
+                if (saved) {
+                    const users = loadUsers();
+                    if (users[saved.username] && users[saved.username].password === saved.password) {
+                        enterApp(saved.username);
+                        return;
+                    }
+                    localStorage.removeItem('wd_remember');
+                }
+            } catch {}
+            showScreen('screen-auth');
+        }
+
+        // ===== 游戏逻辑 =====
+        let state = null;
+        let game = {
+            mode: null,
+            words: [],
+            index: 0,
+            results: [],
+            currentWord: null,
+            currentData: null,
+            cluesRevealed: 0,
+            maxClues: 5,
+            lives: 3,
+            combo: 0,
+            score: 0,
+            totalStars: 0,
+            answered: false
+        };
+
+        function stateKey() {
+            return 'wd_state_' + currentUser;
+        }
+
+        function loadState() {
+            try {
+                return JSON.parse(localStorage.getItem(stateKey())) || {
+                    totalCases: 0,
+                    totalScore: 0,
+                    totalStars: 0,
+                    combo: 0,
+                    bestCombo: 0,
+                    history: []
+                };
+            } catch {
+                return { totalCases: 0, totalScore: 0, totalStars: 0, combo: 0, bestCombo: 0, history: [] };
+            }
+        }
+
+        function saveState() {
+            if (currentUser) localStorage.setItem(stateKey(), JSON.stringify(state));
+        }
+
+        function updateStatsUI() {
+            animateNum('s-total', state.totalCases);
+            animateNum('s-score', state.totalScore);
+            animateNum('s-combo', state.combo);
+            animateNum('s-stars', state.totalStars);
+        }
+
+        function animateNum(id, val) {
+            const el = document.getElementById(id);
+            if (el.textContent !== String(val)) {
+                el.textContent = val;
+                el.classList.remove('bump');
+                void el.offsetWidth;
+                el.classList.add('bump');
+            }
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (state.history.length === 0) {
+                list.innerHTML = '<div class="empty-hint">No cases solved yet. Start your first investigation.</div>';
+                return;
+            }
+            list.innerHTML = state.history.slice(-5).reverse().map(h => `
+                <div class="history-row">
+                    <span class="h-date">${h.date}</span>
+                    <span class="h-stars">${'⭐'.repeat(h.stars)}${'☆'.repeat(Math.max(0,5-h.stars))}</span>
+                    <span class="h-score">${h.score} pts</span>
+                </div>
+            `).join('');
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function getDailyWords(count) {
+            const today = new Date().toDateString();
+            let seed = 0;
+            for (let i = 0; i < today.length; i++) seed += today.charCodeAt(i);
+            const rng = (s) => { s = (s * 16807 + 0) % 2147483647; return s; };
+            let s = seed;
+            const indices = new Set();
+            while (indices.size < count) {
+                s = rng(s);
+                indices.add(s % WORDS.length);
+            }
+            return [...indices].map(i => WORDS[i]);
+        }
+
+        async function startGame(mode) {
+            game.mode = mode;
+            game.index = 0;
+            game.results = [];
+            game.lives = 3;
+            game.combo = 0;
+            game.score = 0;
+
+            if (mode === 'daily') {
+                game.words = getDailyWords(5);
+            } else if (mode === 'random') {
+                game.words = shuffle(WORDS).slice(0, 10);
+            } else {
+                game.words = shuffle(WORDS);
+            }
+
+            showScreen('screen-game');
+            await loadNextWord();
+        }
+
+        async function loadNextWord() {
+            const total = game.mode === 'marathon' ? '?' : game.words.length;
+            if (game.mode !== 'marathon' && game.index >= game.words.length) {
+                return showResult();
+            }
+            if (game.mode === 'marathon' && game.lives <= 0) {
+                return showResult();
+            }
+
+            game.currentWord = game.words[game.index];
+            game.cluesRevealed = 0;
+            game.answered = false;
+
+            document.getElementById('answer-input').value = '';
+            document.getElementById('answer-input').className = 'answer-input';
+            document.getElementById('answer-input').disabled = false;
+            document.getElementById('btn-submit').disabled = false;
+            document.getElementById('feedback').className = 'feedback-bar';
+            document.getElementById('feedback').style.display = 'none';
+            document.getElementById('case-id').textContent = `Case #${game.index + 1}${total !== '?' ? ' / ' + total : ''}`;
+
+            if (game.mode === 'marathon') {
+                const sd = document.getElementById('streak-display');
+                sd.style.display = 'block';
+                document.getElementById('streak-num').textContent = `x${game.combo} · ❤️${game.lives}`;
+            } else {
+                document.getElementById('streak-display').style.display = 'none';
+            }
+
+            renderStars(0);
+            renderProgressDots();
+            renderClueSlots();
+
+            try {
+                const res = await fetch(API + encodeURIComponent(game.currentWord));
+                if (!res.ok) throw new Error('not found');
+                const data = await res.json();
+                game.currentData = data[0];
+                renderClueSlots();
+            } catch {
+                game.currentData = null;
+                renderClueSlots();
+            }
+
+            document.getElementById('answer-input').focus();
+        }
+
+        function renderStars(count) {
+            const container = document.getElementById('case-stars');
+            container.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                const s = document.createElement('span');
+                s.className = 'star' + (i < count ? ' earned' : '');
+                s.textContent = '⭐';
+                container.appendChild(s);
+            }
+        }
+
+        function renderProgressDots() {
+            const container = document.getElementById('progress-dots');
+            let total;
+            if (game.mode === 'marathon') {
+                total = Math.min(game.results.length + 1, 15);
+            } else {
+                total = game.words.length;
+            }
+            let html = '';
+            for (let i = 0; i < total; i++) {
+                let cls = 'dot';
+                if (i < game.results.length) {
+                    cls += game.results[i] ? ' pass' : ' fail';
+                } else if (i === game.index) {
+                    cls += ' current';
+                }
+                html += `<div class="${cls}"></div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function getClueData() {
+            const d = game.currentData;
+            if (!d) {
+                return [
+                    { label: 'Status', icon: '📋', type: 'text', content: `The word has ${game.currentWord.length} letters and starts with "${game.currentWord[0].toUpperCase()}"` },
+                    { label: 'Hint', icon: '💡', type: 'text', content: 'No additional data available for this word.' },
+                    { label: 'Clue 3', icon: '🔒', type: 'locked' },
+                    { label: 'Clue 4', icon: '🔒', type: 'locked' },
+                    { label: 'Clue 5', icon: '🔒', type: 'locked' }
+                ];
+            }
+
+            const meanings = d.meanings || [];
+            const allSyns = [];
+            const allAnts = [];
+            meanings.forEach(m => {
+                (m.definitions || []).forEach(def => {
+                    (def.synonyms || []).forEach(s => { if (!allSyns.includes(s)) allSyns.push(s); });
+                    (def.antonyms || []).forEach(a => { if (!allAnts.includes(a)) allAnts.push(a); });
+                });
+            });
+
+            const origin = d.origin || '';
+            const pos = meanings.map(m => m.partOfSpeech).filter(Boolean);
+            const firstDef = meanings[0]?.definitions?.[0];
+            const example = firstDef?.example || meanings[1]?.definitions?.[0]?.example || '';
+            const definition = firstDef?.definition || '';
+            const phonetic = d.phonetic || d.phonetics?.find(p => p.text)?.text || '';
+            const audio = d.phonetics?.find(p => p.audio)?.audio || '';
+
+            return [
+                {
+                    label: 'Origin',
+                    icon: '📜',
+                    type: origin ? 'origin' : 'meta',
+                    content: origin || null,
+                    meta: origin ? null : [{ label: `${game.currentWord.length} letters` }, { label: pos.join(', ') || 'unknown' }]
+                },
+                {
+                    label: 'Classification',
+                    icon: '🏷️',
+                    type: 'meta',
+                    meta: [
+                        { label: pos.join(', ') || 'N/A' },
+                        { label: `${game.currentWord.length} letters` },
+                        { label: `starts with "${game.currentWord[0].toUpperCase()}"` },
+                        ...(phonetic ? [{ label: phonetic }] : [])
+                    ],
+                    audio: audio
+                },
+                {
+                    label: 'Association',
+                    icon: '🔗',
+                    type: 'tags',
+                    syns: allSyns.slice(0, 5),
+                    ants: allAnts.slice(0, 3)
+                },
+                {
+                    label: 'Context',
+                    icon: '💬',
+                    type: example ? 'example' : 'definition',
+                    content: example ? maskWord(example, game.currentWord) : definition
+                },
+                {
+                    label: 'Definition',
+                    icon: '📖',
+                    type: 'definition',
+                    content: definition
+                }
+            ];
+        }
+
+        function maskWord(sentence, word) {
+            const regex = new RegExp(word, 'gi');
+            return sentence.replace(regex, '<span class="blank">&nbsp;&nbsp;?&nbsp;&nbsp;</span>');
+        }
+
+        function renderClueSlots() {
+            const clues = getClueData();
+            const area = document.getElementById('clue-area');
+            area.innerHTML = '';
+
+            clues.forEach((clue, i) => {
+                const slot = document.createElement('div');
+                slot.className = 'clue-slot';
+
+                const label = document.createElement('div');
+                label.className = 'clue-label';
+                label.innerHTML = `<span class="clue-icon">${clue.icon}</span> ${clue.label}`;
+
+                const body = document.createElement('div');
+                body.className = 'clue-body';
+
+                if (i < game.cluesRevealed) {
+                    body.classList.add('revealed');
+                    body.innerHTML = renderClueContent(clue);
+                } else if (i === game.cluesRevealed) {
+                    body.innerHTML = `<div class="locked-text" onclick="revealClue()">🔓 Click to reveal this clue (-1 star)</div>`;
+                } else {
+                    body.innerHTML = `<div class="locked-text">🔒 Reveal previous clues first</div>`;
+                }
+
+                slot.appendChild(label);
+                slot.appendChild(body);
+                area.appendChild(slot);
+            });
+
+            updateStarDisplay();
+        }
+
+        function renderClueContent(clue) {
+            switch (clue.type) {
+                case 'origin':
+                    return `<span class="clue-origin">${clue.content}</span>`;
+                case 'meta':
+                    return `<div class="clue-meta">${clue.meta.map(m =>
+                        `<span class="clue-meta-tag">${m.label}</span>`
+                    ).join('')}${clue.audio ? `<button class="btn-audio" onclick="playAudio('${clue.audio}')">🔊</button>` : ''}</div>`;
+                case 'tags':
+                    if (!clue.syns.length && !clue.ants.length) return '<span style="color:var(--text-dim)">No associations found</span>';
+                    return `<div class="clue-word-tags">${
+                        clue.syns.map(s => `<span class="clue-word-tag synonym">${s}</span>`).join('') +
+                        clue.ants.map(a => `<span class="clue-word-tag antonym">${a}</span>`).join('')
+                    }</div>`;
+                case 'example':
+                    return `<span class="clue-example">${clue.content}</span>`;
+                case 'definition':
+                    return `<span class="clue-definition">${clue.content}</span>`;
+                default:
+                    return `<span style="color:var(--text-dim)">${clue.content || 'No data'}</span>`;
+            }
+        }
+
+        function revealClue() {
+            if (game.answered) return;
+            if (game.cluesRevealed >= game.maxClues) return;
+            game.cluesRevealed++;
+            renderClueSlots();
+        }
+
+        function updateStarDisplay() {
+            const maxStars = 5;
+            const earned = Math.max(0, maxStars - game.cluesRevealed);
+            renderStars(earned);
+        }
+
+        function playAudio(url) {
+            if (url) new Audio(url).play();
+        }
+
+        function submitAnswer() {
+            if (game.answered) return;
+            const input = document.getElementById('answer-input');
+            const answer = input.value.trim().toLowerCase();
+            if (!answer) return;
+
+            const correct = game.currentWord.toLowerCase();
+            const fb = document.getElementById('feedback');
+
+            if (answer === correct) {
+                game.answered = true;
+                const stars = Math.max(1, 5 - game.cluesRevealed);
+                const points = stars * 100 + game.combo * 25;
+                game.score += points;
+                game.combo++;
+                game.results.push(true);
+                game.totalStars += stars;
+
+                input.classList.add('correct');
+                input.disabled = true;
+                document.getElementById('btn-submit').disabled = true;
+
+                fb.className = 'feedback-bar show correct';
+                fb.innerHTML = `✅ Correct! +${points} pts (${stars}⭐)${game.combo > 1 ? ` · Combo x${game.combo}` : ''}`;
+                fb.style.display = 'block';
+
+                renderStars(stars);
+
+                if (game.mode === 'marathon') {
+                    document.getElementById('streak-num').textContent = `x${game.combo} · ❤️${game.lives}`;
+                }
+
+                setTimeout(() => {
+                    game.index++;
+                    loadNextWord();
+                }, 1600);
+            } else {
+                input.classList.add('wrong');
+                setTimeout(() => input.classList.remove('wrong'), 400);
+
+                game.combo = 0;
+                if (game.mode === 'marathon') {
+                    game.lives--;
+                    document.getElementById('streak-num').textContent = `x${game.combo} · ❤️${game.lives}`;
+                }
+
+                fb.className = 'feedback-bar show wrong';
+                fb.innerHTML = `❌ Not quite. Try again!`;
+                fb.style.display = 'block';
+
+                input.value = '';
+                input.focus();
+            }
+
+            updateStatsUI();
+        }
+
+        function skipWord() {
+            if (game.answered) return;
+            game.answered = true;
+            game.results.push(false);
+            game.combo = 0;
+
+            const input = document.getElementById('answer-input');
+            input.disabled = true;
+            document.getElementById('btn-submit').disabled = true;
+
+            const fb = document.getElementById('feedback');
+            fb.className = 'feedback-bar show wrong';
+            fb.innerHTML = `⏭️ Skipped. The word was <strong style="color:var(--sepia-bright)">${game.currentWord}</strong>`;
+            fb.style.display = 'block';
+
+            if (game.mode === 'marathon') {
+                game.lives--;
+                document.getElementById('streak-num').textContent = `x${game.combo} · ❤️${game.lives}`;
+            }
+
+            updateStatsUI();
+            setTimeout(() => {
+                game.index++;
+                loadNextWord();
+            }, 2000);
+        }
+
+        function showResult() {
+            showScreen('screen-result');
+
+            const correct = game.results.filter(r => r).length;
+            const total = game.results.length;
+            const avgStars = total > 0 ? Math.round(game.totalStars / total) : 0;
+            const accuracy = total > 0 ? Math.round(correct / total * 100) : 0;
+
+            let icon, msg;
+            if (accuracy >= 90) { icon = '🏆'; msg = 'Master Detective!'; }
+            else if (accuracy >= 70) { icon = '🔍'; msg = 'Sharp Investigator'; }
+            else if (accuracy >= 50) { icon = '🕵️'; msg = 'Promising Rookie'; }
+            else { icon = '📋'; msg = 'Keep Investigating'; }
+
+            const today = new Date().toLocaleDateString('zh-CN');
+            state.totalCases += total;
+            state.totalScore += game.score;
+            state.totalStars += game.totalStars;
+            state.combo = game.combo;
+            if (game.combo > state.bestCombo) state.bestCombo = game.combo;
+            state.history.push({ date: today, score: game.score, stars: avgStars, mode: game.mode, correct, total });
+            if (state.history.length > 20) state.history = state.history.slice(-20);
+            saveState();
+            updateStatsUI();
+
+            document.getElementById('result-card').innerHTML = `
+                <div class="result-icon">${icon}</div>
+                <div class="result-score">${game.score}</div>
+                <div class="result-msg">${msg}</div>
+                <div class="result-detail">${game.mode === 'marathon' ? `Survived ${total} cases` : `Case closed`}</div>
+                <div class="result-bar">
+                    <div class="result-bar-item">
+                        <div class="rb-num" style="color:var(--success)">${correct}</div>
+                        <div class="rb-label">Solved</div>
+                    </div>
+                    <div class="result-bar-item">
+                        <div class="rb-num" style="color:var(--crimson)">${total - correct}</div>
+                        <div class="rb-label">Missed</div>
+                    </div>
+                    <div class="result-bar-item">
+                        <div class="rb-num" style="color:var(--sepia-bright)">${accuracy}%</div>
+                        <div class="rb-label">Accuracy</div>
+                    </div>
+                    <div class="result-bar-item">
+                        <div class="rb-num">${'⭐'.repeat(avgStars)}</div>
+                        <div class="rb-label">Avg Stars</div>
+                    </div>
+                </div>
+                <button class="btn-restart" onclick="startGame('${game.mode}')">Play Again</button>
+                <br><button class="btn-back" onclick="backToMenu()">← Back to Menu</button>
+            `;
+        }
+
+        function backToMenu() {
+            showScreen('screen-menu');
+            renderHistory();
+            updateStatsUI();
+        }
+
+        document.getElementById('answer-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter') submitAnswer();
+        });
+
+        document.getElementById('login-password').addEventListener('keydown', e => {
+            if (e.key === 'Enter') login();
+        });
+
+        initAuth();
+    </script>
+</body>
+</html>

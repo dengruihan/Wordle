@@ -1,0 +1,4 @@
+node_modules/
+wordle.db*
+.DS_Store
+.env

@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+.env
+*.db
+*.db-shm
+*.db-wal
+old_version/*.mov
