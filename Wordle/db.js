@@ -132,6 +132,17 @@ function initDB() {
       current_combo INTEGER DEFAULT 0,
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS word_bank (
+      user_id INTEGER NOT NULL,
+      word_en TEXT NOT NULL,
+      word_zh TEXT,
+      modes TEXT NOT NULL DEFAULT '[]',
+      test_count INTEGER DEFAULT 1,
+      last_tested DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, word_en),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
   `);
 
   try { db.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch {}
@@ -518,6 +529,72 @@ function getDetectiveHistory(userId, limit) {
   return db.prepare("SELECT * FROM detective_sessions WHERE user_id = ? ORDER BY played_at DESC LIMIT ?").all(userId, limit || 10);
 }
 
+// ─── Word Bank ─────────────────────────────────────────────────────────────
+
+function recordWordBank(userId, wordEn, wordZh, mode) {
+  const word = wordEn.toLowerCase().trim();
+  if (!word || !mode) return;
+  const existing = db.prepare("SELECT modes, word_zh FROM word_bank WHERE user_id = ? AND word_en = ?").get(userId, word);
+  if (existing) {
+    const modes = JSON.parse(existing.modes);
+    if (!modes.includes(mode)) modes.push(mode);
+    const zh = wordZh || existing.word_zh || null;
+    db.prepare(`
+      UPDATE word_bank SET modes = ?, test_count = test_count + 1, last_tested = datetime('now'), word_zh = COALESCE(?, word_zh)
+      WHERE user_id = ? AND word_en = ?
+    `).run(JSON.stringify(modes), zh, userId, word);
+  } else {
+    db.prepare(`
+      INSERT INTO word_bank (user_id, word_en, word_zh, modes, test_count, last_tested)
+      VALUES (?, ?, ?, ?, 1, datetime('now'))
+    `).run(userId, word, wordZh || null, JSON.stringify([mode]));
+  }
+}
+
+function syncWordBankFromLegacy(userId) {
+  const vocabRows = db.prepare(`
+    SELECT word_en, MAX(word_zh) as word_zh, GROUP_CONCAT(DISTINCT mode) as modes,
+           SUM(total_reviews) as test_count, MAX(last_reviewed) as last_tested
+    FROM vocab_progress WHERE user_id = ? GROUP BY word_en
+  `).all(userId);
+
+  for (const row of vocabRows) {
+    const word = row.word_en.toLowerCase();
+    const exists = db.prepare("SELECT 1 FROM word_bank WHERE user_id = ? AND word_en = ?").get(userId, word);
+    if (exists) continue;
+    const modes = row.modes.split(",");
+    db.prepare(`
+      INSERT INTO word_bank (user_id, word_en, word_zh, modes, test_count, last_tested)
+      VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+    `).run(userId, word, row.word_zh, JSON.stringify(modes), row.test_count || 1, row.last_tested);
+  }
+
+  const memoryRows = db.prepare("SELECT word FROM word_memory WHERE user_id = ?").all(userId);
+  for (const row of memoryRows) {
+    const word = row.word.toLowerCase();
+    const existing = db.prepare("SELECT modes FROM word_bank WHERE user_id = ? AND word_en = ?").get(userId, word);
+    if (existing) {
+      const modes = JSON.parse(existing.modes);
+      if (!modes.includes("wordle")) {
+        modes.push("wordle");
+        db.prepare("UPDATE word_bank SET modes = ? WHERE user_id = ? AND word_en = ?").run(JSON.stringify(modes), userId, word);
+      }
+      continue;
+    }
+    db.prepare(`
+      INSERT INTO word_bank (user_id, word_en, word_zh, modes, test_count, last_tested)
+      VALUES (?, ?, NULL, ?, 1, datetime('now'))
+    `).run(userId, word, JSON.stringify(["wordle"]));
+  }
+}
+
+function getWordBank(userId) {
+  syncWordBankFromLegacy(userId);
+  return db.prepare(
+    "SELECT word_en, word_zh, modes, test_count, last_tested FROM word_bank WHERE user_id = ? ORDER BY last_tested DESC"
+  ).all(userId).map(r => ({ ...r, modes: JSON.parse(r.modes) }));
+}
+
 module.exports = {
   initDB,
   createUser,
@@ -560,5 +637,7 @@ module.exports = {
   getDetectiveStats,
   updateDetectiveStats,
   addDetectiveSession,
-  getDetectiveHistory
+  getDetectiveHistory,
+  recordWordBank,
+  getWordBank
 };

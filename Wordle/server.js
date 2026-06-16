@@ -520,6 +520,7 @@ app.post("/api/word/feedback", optionalAuth, (req, res) => {
   }
   if (req.userId) {
     db.updateWordFeedback(req.userId, word, guessCount, won);
+    db.recordWordBank(req.userId, word, null, "wordle");
   }
   return res.json({ ok: true });
 });
@@ -865,6 +866,7 @@ app.post("/api/vocab/progress", authMiddleware, (req, res) => {
     return res.status(400).json({ error: "wordEn, wordZh, mode required" });
   }
   db.upsertVocabProgress(req.userId, wordEn, wordZh, mode, associations || null, emoji || null);
+  db.recordWordBank(req.userId, wordEn, wordZh, mode);
   res.json({ ok: true });
 });
 
@@ -874,6 +876,7 @@ app.post("/api/vocab/review", authMiddleware, (req, res) => {
     return res.status(400).json({ error: "wordEn, mode, correct required" });
   }
   db.updateVocabReview(req.userId, wordEn, mode, !!correct);
+  db.recordWordBank(req.userId, wordEn, null, mode);
   res.json({ ok: true });
 });
 
@@ -889,6 +892,26 @@ app.post("/api/vocab/checkin", authMiddleware, (req, res) => {
 app.get("/api/vocab/checkins", authMiddleware, (req, res) => {
   const checkIns = db.getCheckIns(req.userId);
   res.json({ checkIns });
+});
+
+// ─── Word Bank ───────────────────────────────────────────────────────────────
+
+app.get("/api/vocab/wordbank", authMiddleware, (req, res) => {
+  const words = db.getWordBank(req.userId);
+  res.json({ words, total: words.length });
+});
+
+app.post("/api/vocab/wordbank", authMiddleware, (req, res) => {
+  const { wordEn, wordZh, mode } = req.body;
+  if (!wordEn || !mode) {
+    return res.status(400).json({ error: "wordEn and mode required" });
+  }
+  const validModes = ["association", "emoji", "detective", "wordle"];
+  if (!validModes.includes(mode)) {
+    return res.status(400).json({ error: "Invalid mode" });
+  }
+  db.recordWordBank(req.userId, wordEn, wordZh || null, mode);
+  res.json({ ok: true });
 });
 
 // ─── Detective Mode (Sean Mode) ─────────────────────────────────────────────

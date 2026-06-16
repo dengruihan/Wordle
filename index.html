@@ -199,6 +199,22 @@ header .h-right .logout:hover{opacity:.7}
 .wp-item .wp-bar{width:80px;height:6px;background:#f0ebe6;border-radius:3px;overflow:hidden}
 .wp-item .wp-bar .wp-fill{height:100%;background:var(--success);border-radius:3px}
 
+.wb-mode-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.wb-mode-tag{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600}
+.wb-mode-tag.association{background:#f6f9f4;color:var(--success)}
+.wb-mode-tag.emoji{background:#fdf5f5;color:var(--danger)}
+.wb-mode-tag.detective{background:#f7f3f0;color:var(--accent)}
+.wb-mode-tag.wordle{background:#e8f5e9;color:#6aaa64}
+.wb-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.wb-filter{padding:5px 12px;border:1.5px solid var(--border);border-radius:20px;background:var(--surface);font-size:12px;cursor:pointer;color:var(--text-dim)}
+.wb-filter.active{border-color:var(--accent);color:var(--accent);background:var(--card);font-weight:600}
+.wb-entry-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:12px;cursor:pointer;transition:all .2s}
+.wb-entry-card:hover{border-color:var(--accent);transform:translateY(-1px)}
+.wb-entry-card .wb-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.wb-entry-card .wb-en{font-size:16px;font-weight:700}
+.wb-entry-card .wb-zh{font-size:13px;color:var(--text-dim);margin-top:2px}
+.wb-entry-card .wb-meta{font-size:11px;color:#d0d0d0;text-align:right;white-space:nowrap}
+
 .detective-menu-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:28px 22px;text-align:center}
 .detective-menu-card h2{font-size:20px;font-weight:700;margin-bottom:6px}
 .detective-menu-card .subtitle{color:var(--text-dim);font-size:14px;margin-bottom:24px;line-height:1.5}
@@ -546,6 +562,13 @@ function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.fl
 function getToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.remove('hidden');t.style.animation='none';void t.offsetWidth;t.style.animation='';setTimeout(()=>t.classList.add('hidden'),2000)}
 
+const MODE_LABELS = {association:'联想词', emoji:'Emoji', detective:'侦探', wordle:'Wordle'};
+function lookupZh(en){const w=TOEFL_WORDS.find(x=>x.en===en.toLowerCase());return w?w.zh:''}
+async function recordToWordBank(wordEn, wordZh, mode){
+  if(!authToken)return;
+  try{await apiFetch('/api/vocab/wordbank',{method:'POST',body:JSON.stringify({wordEn,wordZh:wordZh||lookupZh(wordEn)||null,mode})})}catch{}
+}
+
 async function apiFetch(url, options = {}){
   const headers = {'Content-Type':'application/json', ...options.headers};
   if(authToken) headers['Authorization'] = 'Bearer ' + authToken;
@@ -638,6 +661,7 @@ function navigate(page){
   else if(page === 'association') renderAssociationHome();
   else if(page === 'detective') renderDetectiveMenu();
   else if(page === 'wordle') renderWordleGame();
+  else if(page === 'wordbank') renderWordBank();
   else if(page === 'my') renderMyPage();
 }
 
@@ -805,6 +829,7 @@ async function renderHome(){
     '<div class="stats-row"><div class="stat-card"><div class="stat-icon">🔥</div><div class="stat-value">' + streak + '</div><div class="stat-label">连续学习天数</div></div><div class="stat-card"><div class="stat-icon">📖</div><div class="stat-value">' + (stats.vocabLearned || 0) + '</div><div class="stat-label">已学单词</div></div><div class="stat-card"><div class="stat-icon">📅</div><div class="stat-value">' + (stats.totalSessions || 0) + '</div><div class="stat-label">学习次数</div></div></div>' +
     '<div class="week-calendar">' + calDays.map(d => '<div class="cal-day"><span class="cal-label">' + d.label + '</span><span class="cal-dot ' + (d.checked ? 'filled' : '') + ' ' + (d.today ? 'today' : '') + ' ' + (d.future ? 'future' : '') + '">' + (d.checked ? '✓' : d.today ? '今' : '') + '</span></div>').join('') + '</div>' +
     '<div class="checkin-area"><div class="ci-left"><span class="ci-icon">' + (checkedInToday ? '✅' : '📌') + '</span><div><div class="ci-text">' + (checkedInToday ? '今日已打卡' : '今天还没有学习') + '</div><div class="ci-sub">' + (checkedInToday ? '继续保持！' : '开始学习自动打卡') + '</div></div></div><button class="btn-checkin ' + (checkedInToday ? 'done' : 'active') + '" id="checkinBtn"' + (checkedInToday ? ' disabled' : '') + '>' + (checkedInToday ? '已打卡' : '打卡') + '</button></div>' +
+    '<div class="book-bar" id="openWordBank" style="cursor:pointer;margin-bottom:16px"><span style="font-size:22px">📚</span><div style="flex:1"><div style="font-size:14px;font-weight:600">我的词库</div><div style="font-size:12px;color:var(--text-dim)">查看所有测过的单词</div></div><span style="color:var(--text-dim);font-size:18px">›</span></div>' +
     '<div class="mode-grid"><div class="mode-card" data-action="association"><div class="icon">📝</div><div class="label">联想词模式</div><div class="desc">输入 5 个相关单词<br>复习时根据联想词回忆原词</div></div><div class="mode-card" data-action="emoji"><div class="icon">😊</div><div class="label">Emoji 模式</div><div class="desc">为单词选一个 Emoji<br>复习时根据 Emoji 回忆原词</div></div><div class="mode-card" data-action="detective"><div class="icon">🔍</div><div class="label">单词侦探</div><div class="desc">通过线索推理猜词<br>越少线索分越高</div></div><div class="mode-card" data-action="wordle"><div class="icon">🎯</div><div class="label">Wordle</div><div class="desc">经典猜词游戏<br>6 次机会猜 5 字母词</div></div></div>';
 
   document.getElementById('checkinBtn').addEventListener('click', async () => {
@@ -813,6 +838,7 @@ async function renderHome(){
       renderHome();
     }
   });
+  document.getElementById('openWordBank').addEventListener('click', () => navigate('wordbank'));
   document.querySelectorAll('[data-action]').forEach(el => {
     el.addEventListener('click', () => {
       const a = el.dataset.action;
@@ -1103,6 +1129,67 @@ async function renderWordProgress(){
   });
 }
 
+let wordBankFilter = 'all';
+
+async function renderWordBank(){
+  let words = [];
+  try{
+    const data = await apiFetch('/api/vocab/wordbank');
+    words = data.words || [];
+  }catch{}
+
+  const modeCounts = {association:0, emoji:0, detective:0, wordle:0};
+  words.forEach(w => (w.modes || []).forEach(m => { if(modeCounts[m] !== undefined) modeCounts[m]++ }));
+
+  const filters = [
+    {id:'all', label:'全部'},
+    {id:'association', label:'联想词'},
+    {id:'emoji', label:'Emoji'},
+    {id:'detective', label:'侦探'},
+    {id:'wordle', label:'Wordle'}
+  ];
+
+  function renderList(list){
+    const el = document.getElementById('wbList');
+    if(!el) return;
+    if(list.length === 0){
+      el.innerHTML = '<div class="empty-note">还没有测过的单词，开始学习吧</div>';
+      return;
+    }
+    el.innerHTML = list.map(w => {
+      const tags = (w.modes || []).map(m => '<span class="wb-mode-tag ' + m + '">' + (MODE_LABELS[m] || m) + '</span>').join('');
+      const date = w.last_tested ? new Date(w.last_tested + (w.last_tested.includes('Z') ? '' : 'Z')).toLocaleDateString('zh-CN') : '';
+      return '<div class="wb-entry-card" data-modes="' + (w.modes || []).join(',') + '"><div class="wb-top"><div><div class="wb-en">' + w.word_en + '</div><div class="wb-zh">' + (w.word_zh || '—') + '</div><div class="wb-mode-tags">' + tags + '</div></div><div class="wb-meta">测过 ' + (w.test_count || 1) + ' 次<br>' + date + '</div></div></div>';
+    }).join('');
+  }
+
+  function applyFilters(){
+    const q = (document.getElementById('wbSearch')?.value || '').toLowerCase();
+    let list = words;
+    if(wordBankFilter !== 'all') list = list.filter(w => (w.modes || []).includes(wordBankFilter));
+    if(q) list = list.filter(w => w.word_en.toLowerCase().includes(q) || (w.word_zh || '').includes(q));
+    renderList(list);
+  }
+
+  $app.innerHTML =
+    '<div class="card"><div class="mgmt-header"><button class="btn-back" id="wbBack">← 返回</button><h3>📚 我的词库</h3></div>' +
+    '<div class="wp-stats"><div class="wp-stat"><div class="wp-num">' + words.length + '</div><div class="wp-label">总单词</div></div><div class="wp-stat"><div class="wp-num">' + modeCounts.association + '</div><div class="wp-label">联想词</div></div><div class="wp-stat"><div class="wp-num">' + modeCounts.detective + '</div><div class="wp-label">侦探</div></div></div>' +
+    '<div class="wb-filters">' + filters.map(f => '<button class="wb-filter' + (wordBankFilter === f.id ? ' active' : '') + '" data-filter="' + f.id + '">' + f.label + '</button>').join('') + '</div>' +
+    '<div class="wp-search"><input id="wbSearch" placeholder="搜索单词或释义..."></div>' +
+    '<div id="wbList"></div></div>';
+
+  document.getElementById('wbBack').addEventListener('click', () => navigate('home'));
+  document.getElementById('wbSearch').addEventListener('input', applyFilters);
+  document.querySelectorAll('.wb-filter').forEach(btn => {
+    btn.addEventListener('click', () => {
+      wordBankFilter = btn.dataset.filter;
+      document.querySelectorAll('.wb-filter').forEach(b => b.classList.toggle('active', b.dataset.filter === wordBankFilter));
+      applyFilters();
+    });
+  });
+  applyFilters();
+}
+
 let detectiveState = {mode:null, words:[], index:0, results:[], currentWord:null, currentData:null, cluesRevealed:0, maxClues:5, lives:3, combo:0, score:0, totalStars:0, answered:false};
 let detectiveStats = {total_cases:0, total_score:0, total_stars:0, best_combo:0, current_combo:0};
 let detectiveHistory = [];
@@ -1344,6 +1431,7 @@ function submitDetectiveAnswer(){
     fb.innerHTML = '✅ Correct! +' + points + ' pts (' + stars + '⭐)' + (detectiveState.combo > 1 ? ' · Combo x' + detectiveState.combo : '');
     fb.style.display = 'block';
     renderDetectiveStars(stars);
+    recordToWordBank(detectiveState.currentWord, lookupZh(detectiveState.currentWord), 'detective');
     if(detectiveState.mode === 'marathon'){
       const sd = document.querySelector('.streak-num');
       if(sd) sd.textContent = 'x' + detectiveState.combo + ' · ❤️' + detectiveState.lives;
@@ -1378,6 +1466,7 @@ function skipDetectiveWord(){
   fb.className = 'feedback-bar show wrong';
   fb.innerHTML = '⏭️ Skipped. The word was <strong style="color:var(--accent)">' + detectiveState.currentWord + '</strong>';
   fb.style.display = 'block';
+  recordToWordBank(detectiveState.currentWord, lookupZh(detectiveState.currentWord), 'detective');
   if(detectiveState.mode === 'marathon'){
     detectiveState.lives--;
     const sd = document.querySelector('.streak-num');
@@ -1603,11 +1692,15 @@ async function renderMyPage(){
     '<div style="text-align:center;padding:12px;background:var(--surface);border-radius:10px"><div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">侦探</div><div style="font-weight:700;color:var(--accent)">' + (stats.detectiveStats?.total_cases || 0) + '</div><div style="font-size:11px;color:var(--text-dim)">题</div></div>' +
     '<div style="text-align:center;padding:12px;background:var(--surface);border-radius:10px"><div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">侦探得分</div><div style="font-weight:700;color:var(--accent)">' + (stats.detectiveStats?.total_score || 0) + '</div><div style="font-size:11px;color:var(--text-dim)">分</div></div>' +
     '</div></div>' +
+    '<div class="card"><div class="mgmt-header"><h3>📚 我的词库</h3></div>' +
+    '<p style="font-size:13px;color:var(--text-dim);margin-bottom:14px">汇总你在各模式中测过的所有单词</p>' +
+    '<button class="btn-primary" id="openWordBankMy" style="width:100%">查看词库</button></div>' +
     '<div class="card"><div class="mgmt-header"><h3>⚙️ 设置</h3></div>' +
     '<button class="btn-secondary" id="logoutBtn2" style="width:100%">退出登录</button>' +
     '</div>';
 
   document.getElementById('logoutBtn2').addEventListener('click', logout);
+  document.getElementById('openWordBankMy').addEventListener('click', () => navigate('wordbank'));
 }
 
 async function init(){
