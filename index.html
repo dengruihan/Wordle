@@ -1711,10 +1711,63 @@ function showWordleResult(){
   const won = wordleState.gameStatus === 'won';
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
-  overlay.innerHTML = '<div class="modal"><div class="modal-title">' + (won ? 'Correct! ' + wordleState.guesses.length + '/6' : 'Not This Time') + '</div><div class="correct-answer">' + wordleState.solution + '</div><div class="stats-grid"><div class="stat-item"><div class="stat-value-lg">' + wordleStats.played + '</div><div class="stat-label-sm">Played</div></div><div class="stat-item"><div class="stat-value-lg">' + wordleStats.currentStreak + '</div><div class="stat-label-sm">Streak</div></div></div><button class="btn-primary" id="wordleCloseBtn">Close</button></div>';
+  overlay.innerHTML = '<div class="modal"><div class="modal-title">' + (won ? 'Correct! ' + wordleState.guesses.length + '/6' : 'Not This Time') + '</div><div class="correct-answer">' + wordleState.solution + '</div><div class="stats-grid"><div class="stat-item"><div class="stat-value-lg">' + wordleStats.played + '</div><div class="stat-label-sm">Played</div></div><div class="stat-item"><div class="stat-value-lg">' + wordleStats.currentStreak + '</div><div class="stat-label-sm">Streak</div></div></div><div class="result-actions"><button class="btn-primary" id="wordleNextBtn">下一词</button><button class="btn-secondary" id="wordleCloseBtn">关闭</button></div></div>';
   document.body.appendChild(overlay);
   overlay.addEventListener('click', e => {if(e.target === overlay) overlay.remove()});
   document.getElementById('wordleCloseBtn').addEventListener('click', () => overlay.remove());
+  document.getElementById('wordleNextBtn').addEventListener('click', fetchWordleNextWord);
+}
+
+function resetWordleForNewWord(word){
+  wordleState = {
+    date: getToday(),
+    solution: word,
+    rowIndex: 0,
+    guesses: [],
+    evaluations: [],
+    gameStatus: 'playing'
+  };
+  renderWordleBoard();
+  renderWordleKeyboard();
+}
+
+async function fetchWordleNextWord(){
+  const nextBtn = document.getElementById('wordleNextBtn');
+  nextBtn.textContent = '加载中...';
+  nextBtn.disabled = true;
+  try{
+    const data = await apiFetch('/api/word/next', {
+      method: 'POST',
+      body: JSON.stringify({word: wordleState.solution, bookId: getActiveBookId()})
+    });
+    if(data.done){
+      document.querySelector('.modal-overlay')?.remove();
+      showWordleDoneModal();
+      return;
+    }
+    if(data.word && wordlePoolSet?.has(data.word)){
+      resetWordleForNewWord(data.word);
+      document.querySelector('.modal-overlay')?.remove();
+      showToast('下一词已就绪');
+    }else{
+      showToast('无法获取下一词');
+    }
+  }catch{
+    showToast('获取下一词失败');
+  }
+  nextBtn.textContent = '下一词';
+  nextBtn.disabled = false;
+}
+
+function showWordleDoneModal(){
+  const winPct = wordleStats.played > 0 ? Math.round(wordleStats.wins / wordleStats.played * 100) : 0;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = '<div class="modal"><div class="modal-title">今日词库已复习完毕</div><div style="text-align:center;font-size:40px;margin-bottom:16px">🌱</div><div style="text-align:center;color:#666;font-size:14px;margin-bottom:20px">当前词汇书中的单词已全部复习。<br>稍后再来或添加更多单词吧！</div><div class="stats-grid"><div class="stat-item"><div class="stat-value-lg">' + wordleStats.played + '</div><div class="stat-label-sm">Played</div></div><div class="stat-item"><div class="stat-value-lg">' + winPct + '%</div><div class="stat-label-sm">Win %</div></div></div><div class="result-actions"><button class="btn-primary" id="wordleDoneHomeBtn">返回首页</button><button class="btn-secondary" id="wordleDoneCloseBtn">关闭</button></div></div>';
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => {if(e.target === overlay) overlay.remove()});
+  document.getElementById('wordleDoneCloseBtn').addEventListener('click', () => overlay.remove());
+  document.getElementById('wordleDoneHomeBtn').addEventListener('click', () => {overlay.remove(); navigate('home')});
 }
 
 document.addEventListener('keydown', e => {
