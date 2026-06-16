@@ -200,6 +200,12 @@ header .h-right .logout:hover{opacity:.7}
 .wp-item .wp-bar{width:80px;height:6px;background:#f0ebe6;border-radius:3px;overflow:hidden}
 .wp-item .wp-bar .wp-fill{height:100%;background:var(--success);border-radius:3px}
 
+.home-search-meta{font-size:12px;color:var(--text-dim);margin-top:8px}
+.home-search-results{margin-top:8px;max-height:280px;overflow-y:auto}
+.home-search-item{display:flex;align-items:baseline;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0ebe6;gap:12px}
+.home-search-en{font-size:14px;font-weight:600}
+.home-search-zh{font-size:13px;color:var(--text-dim);text-align:right;flex-shrink:0}
+
 .wb-mode-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .wb-mode-tag{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600}
 .wb-mode-tag.association{background:#f6f9f4;color:var(--success)}
@@ -406,6 +412,7 @@ const LS_TOKEN = 'auth_token';
 const LS_SELECTED_BOOK = 'selected_book_id';
 
 let globalBooks = [];
+let homeSearchQuery = '';
 let activeBookWordsCache = null;
 let activeBookZhMap = null;
 let wordleVocabCache = null;
@@ -801,6 +808,44 @@ function renderAuthRegister(err){
   document.getElementById('goLogin').addEventListener('click', renderAuthLogin);
 }
 
+function filterBookWords(words, q){
+  if(!q) return [];
+  const lower = q.toLowerCase();
+  return words.filter(w => w.en.includes(lower) || (w.zh || '').toLowerCase().includes(lower));
+}
+
+function renderHomeSearchResults(words, q){
+  const meta = document.getElementById('homeSearchMeta');
+  const list = document.getElementById('homeSearchResults');
+  if(!meta || !list) return;
+  if(!q.trim()){
+    meta.textContent = '';
+    list.innerHTML = '';
+    return;
+  }
+  const matched = filterBookWords(words, q.trim());
+  meta.textContent = matched.length ? '找到 ' + matched.length + ' 个结果' : '未找到匹配的单词';
+  list.innerHTML = matched.length
+    ? matched.map(w => {
+        const tag = isWordleEligible(w.en) ? '<span class="wl-wordle-tag">Wordle</span>' : '';
+        return '<div class="home-search-item"><span class="home-search-en">' + w.en + tag + '</span><span class="home-search-zh">' + w.zh + '</span></div>';
+      }).join('')
+    : '<div class="empty-note">试试其他关键词</div>';
+}
+
+async function bindHomeSearch(){
+  const input = document.getElementById('homeSearchInput');
+  if(!input) return;
+  let words = [];
+  try{words = await loadActiveBookWords()}catch{}
+  input.value = homeSearchQuery;
+  renderHomeSearchResults(words, homeSearchQuery);
+  input.addEventListener('input', e => {
+    homeSearchQuery = e.target.value;
+    renderHomeSearchResults(words, homeSearchQuery);
+  });
+}
+
 async function renderHome(){
   try{dashboardData = await apiFetch('/api/user/dashboard')}catch{dashboardData = null}
   try{await ensureBooks()}catch{globalBooks = []}
@@ -824,11 +869,16 @@ async function renderHome(){
     ? '<div class="card"><div class="book-bar"><label>📖 当前词汇书</label><select id="homeBookSelect">' + globalBooks.map(n => '<option value="' + n.id + '"' + (n.id === activeId ? ' selected' : '') + '>' + n.name + ' (' + n.wordCount + '词)</option>').join('') + '</select><button class="btn-sm" id="homeManageBooksBtn">管理</button></div>' + (curBook ? '<div style="font-size:12px;color:var(--text-dim);margin-top:8px">三个游戏均从此书抽词</div>' : '') + '</div>'
     : '<div class="card"><div class="empty-note">还没有词汇书，请先<a href="#" id="homeCreateBook" style="color:var(--accent)">创建词汇书</a></div></div>';
 
+  const homeSearchCard = curBook
+    ? '<div class="card home-search-card"><div style="font-size:13px;color:var(--text-dim);margin-bottom:8px">搜索「' + curBook.name + '」中的单词</div><div class="wp-search" style="margin-bottom:0"><input id="homeSearchInput" placeholder="输入英文或中文..." autocomplete="off"' + (curBook.wordCount === 0 ? ' disabled' : '') + '></div>' + (curBook.wordCount === 0 ? '<div class="empty-note" style="margin-top:12px">词汇书为空，请先添加单词</div>' : '') + '<div id="homeSearchMeta" class="home-search-meta"></div><div id="homeSearchResults" class="home-search-results"></div></div>'
+    : '';
+
   $app.innerHTML =
     '<div class="stats-row"><div class="stat-card"><div class="stat-icon">🔥</div><div class="stat-value">' + streak + '</div><div class="stat-label">连续学习天数</div></div><div class="stat-card"><div class="stat-icon">📖</div><div class="stat-value">' + (stats.vocabLearned || 0) + '</div><div class="stat-label">已学单词</div></div><div class="stat-card"><div class="stat-icon">📅</div><div class="stat-value">' + (stats.totalSessions || 0) + '</div><div class="stat-label">学习次数</div></div></div>' +
     '<div class="week-calendar">' + calDays.map(d => '<div class="cal-day"><span class="cal-label">' + d.label + '</span><span class="cal-dot ' + (d.checked ? 'filled' : '') + ' ' + (d.today ? 'today' : '') + ' ' + (d.future ? 'future' : '') + '">' + (d.checked ? '✓' : d.today ? '今' : '') + '</span></div>').join('') + '</div>' +
     '<div class="checkin-area"><div class="ci-left"><span class="ci-icon">' + (checkedInToday ? '✅' : '📌') + '</span><div><div class="ci-text">' + (checkedInToday ? '今日已打卡' : '今天还没有学习') + '</div><div class="ci-sub">' + (checkedInToday ? '继续保持！' : '开始学习自动打卡') + '</div></div></div><button class="btn-checkin ' + (checkedInToday ? 'done' : 'active') + '" id="checkinBtn"' + (checkedInToday ? ' disabled' : '') + '>' + (checkedInToday ? '已打卡' : '打卡') + '</button></div>' +
     bookSelector +
+    homeSearchCard +
     '<div class="book-bar" id="openWordBank" style="cursor:pointer;margin-bottom:16px"><span style="font-size:22px">📚</span><div style="flex:1"><div style="font-size:14px;font-weight:600">我的词库</div><div style="font-size:12px;color:var(--text-dim)">查看所有测过的单词</div></div><span style="color:var(--text-dim);font-size:18px">›</span></div>' +
     '<div class="mode-grid"><div class="mode-card" data-action="association"><div class="icon">📝</div><div class="label">联想词模式</div><div class="desc">输入 5 个相关单词<br>复习时根据联想词回忆原词</div></div><div class="mode-card" data-action="emoji"><div class="icon">😊</div><div class="label">Emoji 模式</div><div class="desc">为单词选一个 Emoji<br>复习时根据 Emoji 回忆原词</div></div><div class="mode-card" data-action="detective"><div class="icon">🔍</div><div class="label">单词侦探</div><div class="desc">通过线索推理猜词<br>越少线索分越高</div></div><div class="mode-card" data-action="wordle"><div class="icon">🎯</div><div class="label">Wordle</div><div class="desc">经典猜词游戏<br>6 次机会猜 5 字母词</div></div></div>';
 
@@ -840,7 +890,7 @@ async function renderHome(){
   });
   const homeBookSelect = document.getElementById('homeBookSelect');
   if(homeBookSelect){
-    homeBookSelect.addEventListener('change', e => {setActiveBookId(parseInt(e.target.value)); renderHome()});
+    homeBookSelect.addEventListener('change', e => {homeSearchQuery = ''; setActiveBookId(parseInt(e.target.value)); renderHome()});
   }
   const homeManageBtn = document.getElementById('homeManageBooksBtn');
   if(homeManageBtn) homeManageBtn.addEventListener('click', renderBookManager);
@@ -866,6 +916,7 @@ async function renderHome(){
       }
     });
   });
+  bindHomeSearch();
 }
 
 let assocMode = 'association';
