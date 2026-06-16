@@ -674,6 +674,11 @@ app.post("/api/auth/forgot-password", (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ error: "Email required" });
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    return res.status(400).json({ error: "Invalid email format" });
+  }
+
   const user = db.getUserByEmail(email);
   if (!user) return res.json({ ok: true, message: "If this email exists, a reset link has been sent." });
 

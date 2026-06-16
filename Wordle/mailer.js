@@ -40,15 +40,15 @@ async function sendResetEmail(toEmail, resetLink) {
   }
 
   const mailOptions = {
-    from: `"Wordle" <${process.env.SMTP_USER}>`,
+    from: `"英语词汇学习" <${process.env.SMTP_USER}>`,
     to: toEmail,
-    subject: "Password Reset - Wordle",
+    subject: "密码重置 - 英语词汇学习",
     html: `
       <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto">
-        <h2 style="color:#6aaa64">Wordle - Password Reset</h2>
-        <p>You requested a password reset. Click the link below to set a new password:</p>
-        <a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#6aaa64;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;margin:16px 0">Reset Password</a>
-        <p style="color:#666;font-size:13px">This link expires in 30 minutes. If you didn't request this, please ignore this email.</p>
+        <h2 style="color:#c9a96e">英语词汇学习 - 密码重置</h2>
+        <p>你申请了重置密码。请点击下方链接设置新密码：</p>
+        <a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#c9a96e;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;margin:16px 0">重置密码</a>
+        <p style="color:#666;font-size:13px">此链接 30 分钟内有效。如非本人操作，请忽略此邮件。</p>
       </div>
     `
   };

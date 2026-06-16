@@ -660,7 +660,8 @@ function renderAuthLogin(err){
     '<div class="field"><label>用户名</label><input id="loginUser" placeholder="输入用户名"></div>' +
     '<div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="输入密码"></div>' +
     '<button class="btn-auth" id="loginBtn">登录</button>' +
-    '<div class="auth-links">还没有账号？<a id="goRegister">注册</a></div></div></div>';
+    '<div class="auth-links">还没有账号？<a id="goRegister">注册</a></div>' +
+    '<div class="auth-links" style="margin-top:8px">忘记密码？<a id="goForgot">通过邮箱找回</a></div></div></div>';
   document.getElementById('loginBtn').addEventListener('click', async () => {
     const n = document.getElementById('loginUser').value.trim();
     const p = document.getElementById('loginPass').value;
@@ -675,7 +676,82 @@ function renderAuthLogin(err){
     }catch{renderAuthLogin('服务器不可用')}
   });
   document.getElementById('goRegister').addEventListener('click', renderAuthRegister);
+  document.getElementById('goForgot').addEventListener('click', renderAuthForgot);
   document.getElementById('loginPass').addEventListener('keydown', e => {if(e.key === 'Enter') document.getElementById('loginBtn').click()});
+}
+
+function isValidEmail(email){
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function renderAuthForgot(err){
+  currentPage = 'auth';
+  resetWordleState();
+  $header.style.display = 'none';
+  $bottomNav.style.display = 'none';
+  $app.innerHTML = '<div class="auth-wrap"><div class="logo"><h1>📚 英语词汇学习</h1><p>找回密码</p></div><div class="auth-box"><h3>重置密码</h3>' +
+    (err ? '<div class="auth-error">' + err + '</div>' : '') +
+    '<div class="field"><label>注册邮箱</label><input id="forgotEmail" type="email" placeholder="输入注册时使用的邮箱"></div>' +
+    '<button class="btn-auth" id="forgotBtn">发送重置链接</button>' +
+    '<div class="auth-links"><a id="goLoginFromForgot">返回登录</a></div></div></div>';
+  document.getElementById('forgotBtn').addEventListener('click', submitForgotPassword);
+  document.getElementById('goLoginFromForgot').addEventListener('click', renderAuthLogin);
+  document.getElementById('forgotEmail').addEventListener('keydown', e => {if(e.key === 'Enter') document.getElementById('forgotBtn').click()});
+}
+
+async function submitForgotPassword(){
+  const email = document.getElementById('forgotEmail').value.trim();
+  if(!email) return renderAuthForgot('请填写邮箱');
+  if(!isValidEmail(email)) return renderAuthForgot('邮箱格式不正确');
+  try{
+    const data = await apiFetch('/api/auth/forgot-password', {method:'POST', body:JSON.stringify({email})});
+    if(data.error) return renderAuthForgot(data.error);
+    renderAuthForgotSent(data.link);
+  }catch{renderAuthForgot('服务器不可用')}
+}
+
+function renderAuthForgotSent(resetLink){
+  currentPage = 'auth';
+  $header.style.display = 'none';
+  $bottomNav.style.display = 'none';
+  const linkHtml = resetLink
+    ? '<div style="background:var(--surface);padding:12px;border-radius:10px;margin-bottom:16px;word-break:break-all;font-size:12px;color:var(--text)"><strong>演示模式重置链接：</strong><br><a href="' + resetLink + '" style="color:var(--accent)">' + resetLink + '</a></div>'
+    : '';
+  $app.innerHTML = '<div class="auth-wrap"><div class="logo"><h1>📚 英语词汇学习</h1><p>找回密码</p></div><div class="auth-box"><h3>邮件已发送</h3>' +
+    '<div style="text-align:center;font-size:14px;color:var(--text-dim);margin-bottom:16px;line-height:1.6">重置链接已发送至你的邮箱，请查收并点击链接设置新密码。<br>链接 30 分钟内有效。</div>' +
+    linkHtml +
+    '<div class="auth-links"><a id="goLoginFromSent">返回登录</a></div></div></div>';
+  document.getElementById('goLoginFromSent').addEventListener('click', renderAuthLogin);
+}
+
+function renderAuthReset(token, err){
+  currentPage = 'auth';
+  resetWordleState();
+  $header.style.display = 'none';
+  $bottomNav.style.display = 'none';
+  $app.innerHTML = '<div class="auth-wrap"><div class="logo"><h1>📚 英语词汇学习</h1><p>设置新密码</p></div><div class="auth-box"><h3>重置密码</h3>' +
+    (err ? '<div class="auth-error">' + err + '</div>' : '') +
+    '<div class="field"><label>新密码</label><input id="resetPass" type="password" placeholder="输入新密码"></div>' +
+    '<div class="field"><label>确认新密码</label><input id="resetPass2" type="password" placeholder="再次输入新密码"></div>' +
+    '<button class="btn-auth" id="resetBtn">确认重置</button>' +
+    '<div class="auth-links"><a id="goForgotFromReset">重新发送重置链接</a></div></div></div>';
+  document.getElementById('resetBtn').addEventListener('click', () => submitResetPassword(token));
+  document.getElementById('goForgotFromReset').addEventListener('click', renderAuthForgot);
+  document.getElementById('resetPass2').addEventListener('keydown', e => {if(e.key === 'Enter') document.getElementById('resetBtn').click()});
+}
+
+async function submitResetPassword(token){
+  const p = document.getElementById('resetPass').value;
+  const p2 = document.getElementById('resetPass2').value;
+  if(!p || p.length < 4) return renderAuthReset(token, '密码至少 4 位');
+  if(p !== p2) return renderAuthReset(token, '两次密码不一致');
+  try{
+    const data = await apiFetch('/api/auth/reset-password', {method:'POST', body:JSON.stringify({token, newPassword: p})});
+    if(data.error) return renderAuthReset(token, data.error);
+    window.history.replaceState({}, document.title, '/');
+    showToast('密码重置成功，请登录');
+    renderAuthLogin();
+  }catch{renderAuthReset(token, '服务器不可用')}
 }
 
 function renderAuthRegister(err){
@@ -684,7 +760,7 @@ function renderAuthRegister(err){
   $app.innerHTML = '<div class="auth-wrap"><div class="logo"><h1>📚 英语词汇学习</h1><p>TOEFL 词汇 · 多种学习模式</p></div><div class="auth-box"><h3>注册</h3>' +
     (err ? '<div class="auth-error">' + err + '</div>' : '') +
     '<div class="field"><label>用户名</label><input id="regUser" placeholder="输入用户名"></div>' +
-    '<div class="field"><label>邮箱</label><input id="regEmail" type="email" placeholder="用于找回密码（可选）"></div>' +
+    '<div class="field"><label>邮箱</label><input id="regEmail" type="email" placeholder="用于找回密码（建议填写）"></div>' +
     '<div class="field"><label>密码</label><input id="regPass" type="password" placeholder="输入密码"></div>' +
     '<div class="field"><label>确认密码</label><input id="regPass2" type="password" placeholder="再次输入密码"></div>' +
     '<button class="btn-auth" id="regBtn">注册</button>' +
@@ -1535,6 +1611,11 @@ async function renderMyPage(){
 }
 
 async function init(){
+  const resetParam = new URLSearchParams(window.location.search).get('reset');
+  if(resetParam){
+    renderAuthReset(resetParam);
+    return;
+  }
   if(authToken){
     const ok = await verifyToken();
     if(ok) return;
