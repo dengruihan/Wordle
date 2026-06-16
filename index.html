@@ -179,6 +179,7 @@ header .h-right .logout:hover{opacity:.7}
 .wl-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0ebe6}
 .wl-item .wl-word{font-size:14px;font-weight:600}
 .wl-item .wl-zh{font-size:13px;color:var(--text-dim);margin-left:8px}
+.wl-wordle-tag{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600;background:#e8f5e9;color:#6aaa64;margin-left:6px;vertical-align:middle}
 .wl-item .wl-del{padding:2px 8px;border:none;background:none;font-size:16px;cursor:pointer;color:#d0d0d0}
 .wl-item .wl-del:hover{color:var(--danger)}
 .empty-note{text-align:center;padding:32px 0;color:#d0d0d0;font-size:14px}
@@ -282,6 +283,18 @@ header .h-right .logout:hover{opacity:.7}
 .btn-audio{padding:4px 10px;background:var(--surface);border:1px solid var(--border);border-radius:16px;color:var(--accent);font-size:12px;cursor:pointer;transition:all .2s}
 .btn-audio:hover{background:var(--border);color:var(--accent)}
 
+.wordle-pool-bar{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;font-size:13px}
+.wordle-pool-bar .wpb-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wordle-pool-bar .wpb-title{font-weight:600;color:var(--text)}
+.wordle-pool-bar .wpb-sub{font-size:12px;color:var(--text-dim);margin-top:4px}
+.wordle-pool-bar .wpb-hint{font-size:11px;color:var(--accent);margin-top:6px}
+.wordle-pool-bar .wpb-toggle{background:none;border:1.5px solid var(--border);border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;color:var(--text-dim);white-space:nowrap}
+.wordle-pool-bar .wpb-toggle:hover{border-color:var(--accent);color:var(--accent)}
+.wordle-pool-bar .wpb-toggle.highlight{border-color:var(--accent);color:var(--accent);animation:pulse 1s ease 2}
+.wordle-pool-bar .wpb-words{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:#4a4a4a;line-height:1.8;word-break:break-word}
+.wordle-pool-bar .wpb-words.open{display:block}
+.wordle-pool-bar .wpb-words span{display:inline-block;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
 .wordle-container{width:100%;max-width:500px;margin:0 auto}
 .wordle-board{display:grid;grid-template-rows:repeat(6,1fr);gap:5px;margin-bottom:24px}
 .wordle-row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
@@ -390,180 +403,132 @@ header .h-right .logout:hover{opacity:.7}
 <script>
 const API_BASE = '';
 const LS_TOKEN = 'auth_token';
+const LS_SELECTED_BOOK = 'selected_book_id';
 
-const TOEFL_WORDS = [
-  {en:'abandon',zh:'放弃'},{en:'abundant',zh:'丰富的'},{en:'accumulate',zh:'积累'},{en:'accurate',zh:'精确的'},{en:'acquire',zh:'获得'},
-  {en:'adequate',zh:'足够的'},{en:'advocate',zh:'倡导'},{en:'ambiguous',zh:'模糊的'},{en:'analyze',zh:'分析'},{en:'annual',zh:'每年的'},
-  {en:'apparent',zh:'明显的'},{en:'assess',zh:'评估'},{en:'assume',zh:'假设'},{en:'available',zh:'可用的'},{en:'benefit',zh:'好处'},
-  {en:'capacity',zh:'能力'},{en:'challenge',zh:'挑战'},{en:'circumstance',zh:'环境'},{en:'clarify',zh:'澄清'},{en:'collapse',zh:'崩溃'},
-  {en:'compensate',zh:'补偿'},{en:'complex',zh:'复杂的'},{en:'component',zh:'组成部分'},{en:'concentrate',zh:'集中'},{en:'concept',zh:'概念'},
-  {en:'conclude',zh:'得出结论'},{en:'concrete',zh:'具体的'},{en:'conduct',zh:'进行'},{en:'confirm',zh:'确认'},{en:'conflict',zh:'冲突'},
-  {en:'consequence',zh:'后果'},{en:'considerable',zh:'相当大的'},{en:'constant',zh:'不变的'},{en:'consume',zh:'消耗'},{en:'contemporary',zh:'当代的'},
-  {en:'contradict',zh:'矛盾'},{en:'contribute',zh:'贡献'},{en:'conventional',zh:'传统的'},{en:'convince',zh:'使确信'},{en:'coordinate',zh:'协调'},
-  {en:'crucial',zh:'关键的'},{en:'decade',zh:'十年'},{en:'decline',zh:'下降'},{en:'demonstrate',zh:'展示'},{en:'derive',zh:'源于'},
-  {en:'diminish',zh:'减少'},{en:'distinct',zh:'不同的'},{en:'distinguish',zh:'区分'},{en:'diverse',zh:'多样的'},{en:'domestic',zh:'国内的'},
-  {en:'dominant',zh:'主导的'},{en:'dynamic',zh:'动态的'},{en:'efficient',zh:'高效的'},{en:'eliminate',zh:'消除'},{en:'emerge',zh:'出现'},
-  {en:'emphasis',zh:'强调'},{en:'enable',zh:'使能够'},{en:'enormous',zh:'巨大的'},{en:'establish',zh:'建立'},{en:'evaluate',zh:'评估'},
-  {en:'evident',zh:'明显的'},{en:'evolve',zh:'进化'},{en:'expand',zh:'扩展'},{en:'explicit',zh:'明确的'},{en:'feasible',zh:'可行的'},
-  {en:'flexible',zh:'灵活的'},{en:'fluctuate',zh:'波动'},{en:'focus',zh:'集中'},{en:'function',zh:'功能'},{en:'fundamental',zh:'基本的'},
-  {en:'generate',zh:'产生'},{en:'genuine',zh:'真正的'},{en:'global',zh:'全球的'},{en:'guarantee',zh:'保证'},{en:'harmony',zh:'和谐'},
-  {en:'highlight',zh:'强调'},{en:'hypothesis',zh:'假设'},{en:'identify',zh:'识别'},{en:'illustrate',zh:'说明'},{en:'impact',zh:'影响'},
-  {en:'implement',zh:'实施'},{en:'imply',zh:'暗示'},{en:'inevitable',zh:'不可避免的'},{en:'influence',zh:'影响'},{en:'initial',zh:'最初的'},
-  {en:'integrate',zh:'整合'},{en:'interpret',zh:'解释'},{en:'investigate',zh:'调查'},{en:'involve',zh:'涉及'},{en:'isolate',zh:'隔离'},
-  {en:'justify',zh:'证明'},{en:'launch',zh:'发射'},{en:'logical',zh:'逻辑的'},{en:'maintain',zh:'维持'},{en:'massive',zh:'大量的'},
-  {en:'mature',zh:'成熟的'},{en:'method',zh:'方法'},{en:'migrate',zh:'迁徙'},{en:'modify',zh:'修改'},{en:'negotiate',zh:'谈判'},
-  {en:'nevertheless',zh:'然而'},{en:'objective',zh:'目标'},{en:'obtain',zh:'获得'},{en:'obvious',zh:'明显的'},{en:'occupy',zh:'占据'},
-  {en:'option',zh:'选项'},{en:'outcome',zh:'结果'},{en:'participate',zh:'参与'},{en:'perceive',zh:'感知'},{en:'persist',zh:'坚持'},
-  {en:'perspective',zh:'观点'},{en:'phenomenon',zh:'现象'},{en:'potential',zh:'潜力'},{en:'precise',zh:'精确的'},{en:'predict',zh:'预测'},
-  {en:'preserve',zh:'保存'},{en:'previous',zh:'之前的'},{en:'principle',zh:'原则'},{en:'priority',zh:'优先'},{en:'procedure',zh:'程序'},
-  {en:'promote',zh:'促进'},{en:'qualified',zh:'合格的'},{en:'random',zh:'随机的'},{en:'range',zh:'范围'},{en:'rational',zh:'理性的'},
-  {en:'recover',zh:'恢复'},{en:'reduce',zh:'减少'},{en:'reflect',zh:'反映'},{en:'regulate',zh:'监管'},{en:'reject',zh:'拒绝'},
-  {en:'relevant',zh:'相关的'},{en:'reluctant',zh:'不情愿的'},{en:'rely',zh:'依赖'},{en:'represent',zh:'代表'},{en:'resolve',zh:'解决'},
-  {en:'resource',zh:'资源'},{en:'restore',zh:'恢复'},{en:'restrict',zh:'限制'},{en:'reveal',zh:'揭示'},{en:'revenue',zh:'收入'},
-  {en:'revise',zh:'修订'},{en:'schedule',zh:'日程'},{en:'secure',zh:'安全的'},{en:'significant',zh:'重要的'},{en:'similar',zh:'相似的'},
-  {en:'sophisticated',zh:'复杂的'},{en:'source',zh:'来源'},{en:'specific',zh:'具体的'},{en:'stable',zh:'稳定的'},{en:'strategy',zh:'策略'},
-  {en:'structure',zh:'结构'},{en:'subsequent',zh:'随后的'},{en:'substantial',zh:'大量的'},{en:'sufficient',zh:'足够的'},{en:'summarize',zh:'总结'},
-  {en:'temporary',zh:'暂时的'},{en:'tend',zh:'倾向'},{en:'therefore',zh:'因此'},{en:'thorough',zh:'彻底的'},{en:'transfer',zh:'转移'},
-  {en:'transform',zh:'转变'},{en:'transition',zh:'过渡'},{en:'trigger',zh:'触发'},{en:'ultimate',zh:'最终的'},{en:'undergo',zh:'经历'},
-  {en:'unique',zh:'独特的'},{en:'universal',zh:'普遍的'},{en:'valid',zh:'有效的'},{en:'vary',zh:'变化'},{en:'vast',zh:'广阔的'},
-  {en:'virtual',zh:'虚拟的'},{en:'visible',zh:'可见的'},{en:'vital',zh:'至关重要的'},{en:'vulnerable',zh:'脆弱的'},{en:'widespread',zh:'广泛的'},
-  {en:'withstand',zh:'承受'},{en:'yield',zh:'产出'}
-];
+let globalBooks = [];
+let activeBookWordsCache = null;
+let activeBookZhMap = null;
+let wordleVocabCache = null;
+let wordlePool = [];
+let wordlePoolSet = null;
 
-const WORDLE_ANSWERS = [
-  "about","abuse","adapt","admit","adopt","adult","agent","agree","alert","align",
-  "alive","allow","alone","alter","amend","ample","angel","anger","apart","apple",
-  "apply","arena","argue","arise","aside","asset","avoid","award","aware","badly",
-  "basic","beach","begin","being","below","bench","birth","blade","blame","blank",
-  "blast","blend","bless","blind","block","bloom","board","boost","bound","brain",
-  "brand","brave","bread","break","breed","brick","brief","broad","brush","buddy",
-  "build","burst","cable","carry","catch","cause","cease","chain","chair","chalk",
-  "charm","chart","chase","cheap","check","cheek","cheer","chess","chest","chief",
-  "child","chill","chunk","civil","claim","clash","class","clean","clear","clerk",
-  "cliff","climb","cling","clock","clone","close","cloth","cloud","coach","coast",
-  "count","court","cover","crack","craft","crane","crash","cream","crime","crisp",
-  "cross","crowd","crown","crush","curve","cycle","daily","dance","death","decay",
-  "delay","dense","depth","devil","diary","dirty","doubt","dough","draft","drain",
-  "drama","drawn","dream","dress","drift","drill","drink","drive","drove","dying",
-  "eager","eagle","early","earth","eight","elder","elect","elite","empty","enemy",
-  "enjoy","enter","entry","equal","error","event","every","exact","exist","extra",
-  "faint","faith","false","fancy","fatal","fault","feast","fence","fetch","fever",
-  "fiber","field","fight","final","first","flame","flash","fleet","flesh","float",
-  "flock","flood","floor","flour","fluid","flush","focus","force","forge","forth",
-  "forum","found","frame","frank","fraud","fresh","front","frost","fruit","fully",
-  "ghost","giant","given","glass","globe","gloom","glory","glove","grace","grade",
-  "grain","grand","grant","graph","grasp","grass","grave","great","greed","green",
-  "greet","grief","grill","grind","gross","group","grove","grown","guard","guess",
-  "guest","guide","guilt","happy","harsh","hatch","haunt","heart","heavy","hedge",
-  "hinge","hobby","honey","honor","horse","hotel","hound","house","hovel","human",
-  "humor","hurry","ideal","image","imply","index","inner","input","irony","issue",
-  "ivory","jewel","joint","judge","juice","karma","knack","kneel","knife","knock",
-  "known","label","labor","lance","large","laser","later","laugh","layer","learn",
-  "lease","leave","legal","lemon","level","lever","light","limit","linen","liver",
-  "local","lodge","logic","loose","lover","lower","loyal","lucky","lunar","lunch",
-  "lungs","magic","major","manor","march","marry","marsh","mason","match","maybe",
-  "mayor","media","mercy","merge","merit","metal","meter","might","miner","minor",
-  "minus","model","moist","money","month","moral","motor","mount","mouse","mouth",
-  "movie","muddy","mural","music","nerve","never","newly","niche","night","noble",
-  "noise","north","noted","novel","nurse","occur","ocean","offer","often","olive",
-  "onset","opera","orbit","order","other","outer","overt","oxide","ozone","panel",
-  "panic","paper","party","paste","patch","pause","peace","pearl","phase","phone",
-  "photo","piano","piece","pilot","pinch","pitch","pixel","pizza","place","plain",
-  "plane","plant","plate","plaza","plead","pluck","plumb","point","polar","porch",
-  "pouch","pound","power","press","price","pride","prime","print","prior","prism",
-  "prize","probe","prone","proof","prose","proud","prove","proxy","psalm","pulse",
-  "punch","pupil","purse","quest","queue","quick","quiet","quilt","quote","radar",
-  "raise","rally","ranch","range","rapid","ratio","reach","react","realm","rebel",
-  "reign","relax","relay","reply","rider","ridge","rifle","right","rigid","rival",
-  "river","roast","robot","rocky","rogue","roman","rough","round","route","royal",
-  "rural","saint","salad","sauce","scale","scare","scene","scent","scope","score",
-  "scout","screw","seize","sense","serve","setup","seven","shade","shaft","shake",
-  "shall","shame","shape","share","shark","sharp","sheer","sheet","shelf","shell",
-  "shift","shine","shirt","shock","shoot","shore","short","shout","sight","since",
-  "sixth","sixty","skill","skull","slash","slate","slave","sleep","slice","slide",
-  "slope","small","smart","smell","smile","smoke","snack","snake","solid","solve",
-  "sorry","sound","south","space","spare","spark","speak","speed","spell","spend",
-  "spice","spill","spine","split","spoke","spoon","sport","spray","squad","stack",
-  "staff","stage","stain","stair","stake","stale","stalk","stall","stamp","stand",
-  "stare","start","state","steak","steal","steam","steel","steep","steer","stern",
-  "stick","stiff","still","stock","stone","stood","store","storm","story","stout",
-  "stove","strap","straw","strip","stuck","study","stuff","stump","style","sugar",
-  "suite","super","surge","swamp","swear","sweat","sweep","sweet","swept","swift",
-  "swing","sword","swore","sworn","syrup","table","taste","teach","teeth","tempo",
-  "tenth","their","theme","there","these","thick","thief","thing","think","third",
-  "those","three","threw","throw","thumb","tidal","tiger","tight","timer","tired",
-  "title","toast","today","token","tonic","tooth","topic","total","touch","tough",
-  "towel","tower","toxic","trace","track","trade","trail","train","trait","trash",
-  "treat","trend","trial","tribe","trick","tried","troop","truck","truly","trunk",
-  "trust","truth","tumor","twist","ultra","uncle","under","union","unite","unity",
-  "until","upper","upset","urban","usage","usual","utter","valid","value","valve",
-  "vapor","vault","venue","verse","video","vigor","vinyl","viral","virus","visit",
-  "vista","vital","vivid","vocal","voice","voter","wagon","waist","waste","watch",
-  "water","weave","weigh","weird","whale","wheat","wheel","where","which","while",
-  "white","whole","whose","width","witch","woman","world","worry","worse","worst",
-  "worth","would","wound","wreck","wrist","write","wrote","yacht","yield","young","youth"
-];
+function invalidateBookCache(){
+  activeBookWordsCache = null;
+  activeBookZhMap = null;
+  wordleVocabCache = null;
+  wordleInitialized = false;
+  wordlePoolExpanded = false;
+  wordlePool = [];
+  wordlePoolSet = null;
+}
 
-const DETECTIVE_WORDS = [
-  'abandon','abstract','accumulate','adequate','advocate','allocate','ambiguous',
-  'analogy','anticipate','apparatus','arbitrary','articulate','assert','assess',
-  'attribute','authentic','autonomous','bias','bureaucracy','candid','capable',
-  'chronic','coherent','coincide','collaborate','compatible','compel','compensate',
-  'compile','complement','comprehensive','compromise','conceive','concurrent',
-  'conform','consent','consequent','consolidate','constitute','constrain',
-  'contemplate','contradict','controversy','conventional','convey','correlate',
-  'correspond','credible','criteria','crucial','cumulative','decade','decline',
-  'deduce','deficient','deliberate','demographic','depict','deplete','derive',
-  'designate','deteriorate','deviate','devise','dilemma','diminish','discourse',
-  'discrepancy','discrete','disperse','dispose','distinct','distort','diverse',
-  'doctrine','domain','dominant','duration','dynamic','elaborate','eliminate',
-  'embody','emerge','empirical','enable','encompass','endorse','enhance','enigma',
-  'ensure','entity','equivalent','erode','erratic','escalate','establish',
-  'evaluate','evident','evolve','exacerbate','exceed','exclude','execute','exhibit',
-  'exploit','explicit','facilitate','feasible','finite','fluctuate','formulate',
-  'foster','framework','fundamental','generate','genuine','hierarchy','hypothesis',
-  'identical','ideology','illustrate','immense','immune','impact','implement',
-  'implicit','impose','incentive','incidence','incline','incompatible','incorporate',
-  'indicate','induce','inevitable','infer','inherent','inhibit','initial','initiate',
-  'innovate','insight','inspect','instance','integrate','intense','interact',
-  'intermediate','interpret','intervene','intrinsic','invoke','isolate','justify',
-  'legitimate','leverage','liberal','likewise','linger','maintain','manipulate',
-  'marginal','mechanism','mediate','merely','migrate','minimal','modify','monitor',
-  'motivate','mutual','negate','negotiate','nevertheless','nonetheless','norm',
-  'notion','objective','obligate','obscure','obtain','offset','ongoing','optimal',
-  'orient','outcome','overlap','paradigm','paradox','parallel','parameter',
-  'participate','passive','perceive','persist','perspective','phenomenon','pioneer',
-  'plausible','portion','pose','potential','precede','precise','predict',
-  'predominant','preliminary','premise','prestige','presume','prevail','primarily',
-  'prior','proceed','profound','prohibit','promote','proportion','prospect',
-  'protocol','provoke','pursue','radical','random','ratio','rational','react',
-  'refine','regime','regulate','reinforce','relevant','reluctant','render',
-  'replenish','resemble','reside','resolve','respond','restore','restrict','retain',
-  'reveal','reverse','revise','revolution','rigid','rigorous','scenario','scope',
-  'sector','seek','sequence','shift','significant','simulate','simultaneous','sole',
-  'somewhat','speculate','sphere','spontaneous','stable','statistic','stimulate',
-  'strategy','structure','subordinate','subsequent','subsidy','substantial',
-  'substitute','subtle','sufficient','summarize','supplement','suppress','surplus',
-  'survive','suspend','sustain','symbol','synthesis','tangible','target','technique',
-  'temporary','tendency','terminate','theme','theory','thereby','thesis','threshold',
-  'thrive','tolerance','trace','tradition','transfer','transform','transit',
-  'transmit','transparent','trigger','trivial','ultimate','undergo','underlie',
-  'undermine','undertake','uniform','unique','utilize','valid','vary','version',
-  'via','violate','virtual','visible','vital','volume','voluntary','vulnerable',
-  'welfare','whereas','whereby','widespread','yield','eloquent','pragmatic',
-  'benevolent','diligent','tenacious','resilient','ubiquitous','ephemeral',
-  'meticulous','voracious','gregarious','lucid','fervent','astute','obsolete',
-  'peripheral','rhetorical','robust','versatile','complacent','congenial','disparate',
-  'exemplary','imminent','innovative','juxtapose','mitigate','nuanced','paradigmatic',
-  'relinquish','scrutiny','unprecedented','volatile','watershed'
-];
+function getActiveBookId(){
+  const id = localStorage.getItem(LS_SELECTED_BOOK);
+  return id ? parseInt(id, 10) : null;
+}
+
+function setActiveBookId(id, syncServer = true){
+  if(id) localStorage.setItem(LS_SELECTED_BOOK, String(id));
+  else localStorage.removeItem(LS_SELECTED_BOOK);
+  invalidateBookCache();
+  if(authToken && syncServer && id){
+    apiFetch('/api/user/preferences', {method:'PUT', body:JSON.stringify({selectedBookId:id})}).catch(() => {});
+  }
+}
+
+function syncActiveBookId(){
+  if(!globalBooks.length){
+    localStorage.removeItem(LS_SELECTED_BOOK);
+    invalidateBookCache();
+    return;
+  }
+  const id = getActiveBookId();
+  const valid = globalBooks.some(b => b.id === id);
+  if(!valid){
+    const def = globalBooks.find(b => b.is_default) || globalBooks[0];
+    localStorage.setItem(LS_SELECTED_BOOK, String(def.id));
+    invalidateBookCache();
+  }
+}
+
+async function ensureBooks(){
+  const data = await apiFetch('/api/vocab/books');
+  if(data.error) throw new Error(data.error);
+  globalBooks = data.books || [];
+  syncActiveBookId();
+  if(!getActiveBookId() && globalBooks.length){
+    const def = globalBooks.find(b => b.is_default) || globalBooks[0];
+    setActiveBookId(def.id);
+  }
+  return globalBooks;
+}
+
+async function syncBookFromServer(){
+  if(!authToken) return;
+  const data = await apiFetch('/api/user/preferences');
+  if(data.error) return;
+  if(data.selectedBookId){
+    localStorage.setItem(LS_SELECTED_BOOK, String(data.selectedBookId));
+    invalidateBookCache();
+  }
+}
+
+async function loadActiveBookWords(){
+  const bookId = getActiveBookId();
+  if(!bookId) throw new Error('暂无词汇书');
+  if(activeBookWordsCache && activeBookWordsCache.bookId === bookId) return activeBookWordsCache.words;
+  const data = await apiFetch('/api/vocab/books/' + bookId + '/words');
+  if(data.error) throw new Error(data.error);
+  const words = (data.words || []).map(w => ({en: w.word_en.toLowerCase(), zh: w.word_zh}));
+  activeBookWordsCache = {bookId, words};
+  activeBookZhMap = new Map(words.map(w => [w.en, w.zh]));
+  return words;
+}
+
+function getWordlePool(words){
+  return words.filter(w => w.en.length === 5 && /^[a-z]+$/.test(w.en)).map(w => w.en);
+}
+
+function isWordleEligible(en){
+  const w = (en || '').toLowerCase().trim();
+  return w.length === 5 && /^[a-z]+$/.test(w);
+}
+
+async function loadWordleVocabPool(){
+  const bookId = getActiveBookId();
+  if(!bookId) throw new Error('暂无词汇书');
+  if(wordleVocabCache && wordleVocabCache.bookId === bookId) return wordleVocabCache.words;
+  if(authToken){
+    try{
+      const data = await apiFetch('/api/vocab/books/' + bookId + '/wordle-pool');
+      if(!data.error && Array.isArray(data.words)){
+        wordleVocabCache = {bookId, words: data.words};
+        return data.words;
+      }
+    }catch{}
+  }
+  const words = await loadActiveBookWords();
+  const pool = getWordlePool(words);
+  wordleVocabCache = {bookId, words: pool};
+  return pool;
+}
+
+async function validateBookForGame(minWords = 1){
+  try{await ensureBooks()}catch{showToast('请先创建词汇书'); return false}
+  if(!getActiveBookId()){showToast('请先创建词汇书'); return false}
+  try{
+    const words = await loadActiveBookWords();
+    if(words.length < minWords){showToast('词汇书为空，请先添加单词'); return false}
+  }catch{showToast('加载词汇书失败'); return false}
+  return true;
+}
 
 function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
 function getToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.remove('hidden');t.style.animation='none';void t.offsetWidth;t.style.animation='';setTimeout(()=>t.classList.add('hidden'),2000)}
 
 const MODE_LABELS = {association:'联想词', emoji:'Emoji', detective:'侦探', wordle:'Wordle'};
-function lookupZh(en){const w=TOEFL_WORDS.find(x=>x.en===en.toLowerCase());return w?w.zh:''}
+function lookupZh(en){return activeBookZhMap ? (activeBookZhMap.get(en.toLowerCase()) || '') : ''}
 async function recordToWordBank(wordEn, wordZh, mode){
   if(!authToken)return;
   try{await apiFetch('/api/vocab/wordbank',{method:'POST',body:JSON.stringify({wordEn,wordZh:wordZh||lookupZh(wordEn)||null,mode})})}catch{}
@@ -573,8 +538,13 @@ async function apiFetch(url, options = {}){
   const headers = {'Content-Type':'application/json', ...options.headers};
   if(authToken) headers['Authorization'] = 'Bearer ' + authToken;
   const res = await fetch(API_BASE + url, {...options, headers});
-  const data = await res.json();
-  if(!res.ok && !data.error) throw new Error('API error');
+  let data = {};
+  try{data = await res.json()}catch{}
+  if(!res.ok){
+    if(data.error) return data;
+    if(res.status === 404) return {error: 'not_found'};
+    throw new Error('API error');
+  }
   return data;
 }
 
@@ -585,6 +555,27 @@ let dashboardData = null;
 let wordleState = {date:getToday(), solution:null, rowIndex:0, guesses:[], evaluations:[], gameStatus:'playing'};
 let wordleStats = {played:0, wins:0, currentStreak:0, maxStreak:0, distribution:{1:0,2:0,3:0,4:0,5:0,6:0}};
 let wordleInitialized = false;
+let wordlePoolExpanded = false;
+
+function renderWordlePoolBarHtml(){
+  const book = globalBooks.find(b => b.id === getActiveBookId());
+  const bookName = book ? book.name : '当前词汇书';
+  const hint = wordlePool.length < 5 ? '<div class="wpb-hint">建议至少添加 5 个 5 字母单词到词汇书</div>' : '';
+  const wordsHtml = wordlePool.map(w => '<span>' + w + '</span>').join('');
+  return '<div class="wordle-pool-bar"><div class="wpb-top"><div><div class="wpb-title">Wordle 词库：' + wordlePool.length + ' 个</div><div class="wpb-sub">来自「' + bookName + '」的 5 字母词</div>' + hint + '</div><button type="button" class="wpb-toggle" id="wordlePoolToggle">查看可猜词</button></div><div class="wpb-words' + (wordlePoolExpanded ? ' open' : '') + '" id="wordlePoolWords">' + wordsHtml + '</div></div>';
+}
+
+function bindWordlePoolBar(){
+  const toggle = document.getElementById('wordlePoolToggle');
+  const words = document.getElementById('wordlePoolWords');
+  if(!toggle || !words) return;
+  toggle.textContent = wordlePoolExpanded ? '收起' : '查看可猜词';
+  toggle.addEventListener('click', () => {
+    wordlePoolExpanded = !wordlePoolExpanded;
+    words.classList.toggle('open', wordlePoolExpanded);
+    toggle.textContent = wordlePoolExpanded ? '收起' : '查看可猜词';
+  });
+}
 
 const $app = document.getElementById('app');
 const $header = document.getElementById('mainHeader');
@@ -613,12 +604,13 @@ function enterApp(){
   $hRight.innerHTML = '<span class="uname">' + authUser.username + '</span><button class="logout" id="logoutBtn">退出</button>';
   document.getElementById('logoutBtn').addEventListener('click', logout);
   $bottomNav.style.display = 'flex';
+  syncBookFromServer().then(() => ensureBooks().catch(() => {}));
   updateBottomNav();
   navigate('home');
 }
 
 function resetAssocState(){
-  assocState = {phase:null, wordList:[], currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:10, selectedBook:null, books:[]};
+  assocState = {phase:null, wordList:[], currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:10};
 }
 
 function resetWordleState(){
@@ -811,10 +803,13 @@ function renderAuthRegister(err){
 
 async function renderHome(){
   try{dashboardData = await apiFetch('/api/user/dashboard')}catch{dashboardData = null}
+  try{await ensureBooks()}catch{globalBooks = []}
   const stats = dashboardData || {checkInDates:[], streak:0, totalSessions:0, vocabLearned:0, vocabMastered:0};
   const today = getToday();
   const checkedInToday = stats.checkInDates.includes(today);
   const streak = stats.streak || 0;
+  const activeId = getActiveBookId();
+  const curBook = globalBooks.find(b => b.id === activeId);
 
   const now = new Date(), dow = now.getDay();
   const mon = new Date(now); mon.setDate(now.getDate() - ((dow + 6) % 7));
@@ -825,10 +820,15 @@ async function renderHome(){
     calDays.push({label:['日','一','二','三','四','五','六'][d.getDay()], checked:stats.checkInDates.includes(ds), today:ds === today, future:d > now});
   }
 
+  const bookSelector = globalBooks.length
+    ? '<div class="card"><div class="book-bar"><label>📖 当前词汇书</label><select id="homeBookSelect">' + globalBooks.map(n => '<option value="' + n.id + '"' + (n.id === activeId ? ' selected' : '') + '>' + n.name + ' (' + n.wordCount + '词)</option>').join('') + '</select><button class="btn-sm" id="homeManageBooksBtn">管理</button></div>' + (curBook ? '<div style="font-size:12px;color:var(--text-dim);margin-top:8px">三个游戏均从此书抽词</div>' : '') + '</div>'
+    : '<div class="card"><div class="empty-note">还没有词汇书，请先<a href="#" id="homeCreateBook" style="color:var(--accent)">创建词汇书</a></div></div>';
+
   $app.innerHTML =
     '<div class="stats-row"><div class="stat-card"><div class="stat-icon">🔥</div><div class="stat-value">' + streak + '</div><div class="stat-label">连续学习天数</div></div><div class="stat-card"><div class="stat-icon">📖</div><div class="stat-value">' + (stats.vocabLearned || 0) + '</div><div class="stat-label">已学单词</div></div><div class="stat-card"><div class="stat-icon">📅</div><div class="stat-value">' + (stats.totalSessions || 0) + '</div><div class="stat-label">学习次数</div></div></div>' +
     '<div class="week-calendar">' + calDays.map(d => '<div class="cal-day"><span class="cal-label">' + d.label + '</span><span class="cal-dot ' + (d.checked ? 'filled' : '') + ' ' + (d.today ? 'today' : '') + ' ' + (d.future ? 'future' : '') + '">' + (d.checked ? '✓' : d.today ? '今' : '') + '</span></div>').join('') + '</div>' +
     '<div class="checkin-area"><div class="ci-left"><span class="ci-icon">' + (checkedInToday ? '✅' : '📌') + '</span><div><div class="ci-text">' + (checkedInToday ? '今日已打卡' : '今天还没有学习') + '</div><div class="ci-sub">' + (checkedInToday ? '继续保持！' : '开始学习自动打卡') + '</div></div></div><button class="btn-checkin ' + (checkedInToday ? 'done' : 'active') + '" id="checkinBtn"' + (checkedInToday ? ' disabled' : '') + '>' + (checkedInToday ? '已打卡' : '打卡') + '</button></div>' +
+    bookSelector +
     '<div class="book-bar" id="openWordBank" style="cursor:pointer;margin-bottom:16px"><span style="font-size:22px">📚</span><div style="flex:1"><div style="font-size:14px;font-weight:600">我的词库</div><div style="font-size:12px;color:var(--text-dim)">查看所有测过的单词</div></div><span style="color:var(--text-dim);font-size:18px">›</span></div>' +
     '<div class="mode-grid"><div class="mode-card" data-action="association"><div class="icon">📝</div><div class="label">联想词模式</div><div class="desc">输入 5 个相关单词<br>复习时根据联想词回忆原词</div></div><div class="mode-card" data-action="emoji"><div class="icon">😊</div><div class="label">Emoji 模式</div><div class="desc">为单词选一个 Emoji<br>复习时根据 Emoji 回忆原词</div></div><div class="mode-card" data-action="detective"><div class="icon">🔍</div><div class="label">单词侦探</div><div class="desc">通过线索推理猜词<br>越少线索分越高</div></div><div class="mode-card" data-action="wordle"><div class="icon">🎯</div><div class="label">Wordle</div><div class="desc">经典猜词游戏<br>6 次机会猜 5 字母词</div></div></div>';
 
@@ -838,38 +838,38 @@ async function renderHome(){
       renderHome();
     }
   });
+  const homeBookSelect = document.getElementById('homeBookSelect');
+  if(homeBookSelect){
+    homeBookSelect.addEventListener('change', e => {setActiveBookId(parseInt(e.target.value)); renderHome()});
+  }
+  const homeManageBtn = document.getElementById('homeManageBooksBtn');
+  if(homeManageBtn) homeManageBtn.addEventListener('click', renderBookManager);
+  const homeCreateBook = document.getElementById('homeCreateBook');
+  if(homeCreateBook) homeCreateBook.addEventListener('click', e => {e.preventDefault(); renderBookManager()});
   document.getElementById('openWordBank').addEventListener('click', () => navigate('wordbank'));
   document.querySelectorAll('[data-action]').forEach(el => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', async () => {
       const a = el.dataset.action;
-      if(a === 'association' || a === 'emoji') launchAssocMode(a)
-      else if(a === 'detective') navigate('detective')
-      else if(a === 'wordle') navigate('wordle')
+      if(a === 'association' || a === 'emoji'){
+        if(!(await validateBookForGame(1))) return;
+        launchAssocMode(a);
+      }else if(a === 'detective'){
+        if(!(await validateBookForGame(1))) return;
+        navigate('detective');
+      }else if(a === 'wordle'){
+        if(!(await validateBookForGame(1))) return;
+        try{
+          const pool = await loadWordleVocabPool();
+          if(pool.length === 0){showToast('请添加 5 字母英文单词'); return}
+        }catch{showToast('加载 Wordle 词库失败'); return}
+        navigate('wordle');
+      }
     });
   });
 }
 
 let assocMode = 'association';
-let assocState = {phase:null, wordList:[], currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:10, selectedBook:null, books:[]};
-
-function syncSelectedBook(){
-  if(!assocState.books.length){
-    assocState.selectedBook = null;
-    return;
-  }
-  const selectedId = Number(assocState.selectedBook);
-  const valid = assocState.books.some(b => b.id === selectedId);
-  if(!valid) assocState.selectedBook = assocState.books[0].id;
-}
-
-async function ensureAssocBooks(){
-  const data = await apiFetch('/api/vocab/books');
-  if(data.error) throw new Error(data.error);
-  assocState.books = data.books || [];
-  syncSelectedBook();
-  if(!assocState.selectedBook) throw new Error('暂无词汇书');
-  return assocState.books;
-}
+let assocState = {phase:null, wordList:[], currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:10};
 
 async function launchAssocMode(mode){
   assocMode = mode;
@@ -879,17 +879,18 @@ async function launchAssocMode(mode){
 }
 
 async function renderAssociationHome(){
-  try{await ensureAssocBooks()}catch{assocState.books = []; assocState.selectedBook = null}
-  const curBook = assocState.books.find(b => b.id === assocState.selectedBook);
+  try{await ensureBooks()}catch{globalBooks = []}
+  const activeId = getActiveBookId();
+  const curBook = globalBooks.find(b => b.id === activeId);
   const cbw = curBook ? curBook.wordCount : 0;
 
   $app.innerHTML =
-    '<div class="card"><div class="book-bar"><label>📖 词汇书</label><select id="bookSelect">' + assocState.books.map(n => '<option value="' + n.id + '"' + (n.id === assocState.selectedBook ? ' selected' : '') + '>' + n.name + ' (' + n.wordCount + '词)</option>').join('') + '</select><button class="btn-sm" id="manageBooksBtn">管理</button></div>' +
+    '<div class="card"><div class="book-bar"><label>📖 词汇书</label><select id="bookSelect">' + globalBooks.map(n => '<option value="' + n.id + '"' + (n.id === activeId ? ' selected' : '') + '>' + n.name + ' (' + n.wordCount + '词)</option>').join('') + '</select><button class="btn-sm" id="manageBooksBtn">管理</button></div>' +
     '<div class="word-count-bar"><label>每次学习</label><select id="wordCountSelect">' + [5,10,15,20,25,30].map(n => '<option value="' + n + '"' + (assocState.wordCount === n ? ' selected' : '') + '>' + n + ' 个词</option>').join('') + '<option value="' + cbw + '"' + (assocState.wordCount === cbw ? ' selected' : '') + '>全部 ' + cbw + ' 词</option></select><span class="total-note">共 ' + cbw + ' 词</span></div>' +
     '<div class="mode-grid"><div class="mode-card" data-mode="association"><div class="icon">📝</div><div class="label">联想词模式</div><div class="desc">输入 5 个相关单词<br>复习时根据联想词回忆原词</div></div><div class="mode-card" data-mode="emoji"><div class="icon">😊</div><div class="label">Emoji 模式</div><div class="desc">为单词选一个 Emoji<br>复习时根据 Emoji 回忆原词</div></div></div>' +
     '<div class="progress-link"><a id="viewProgress">📊 查看我的单词进度</a></div></div>';
 
-  document.getElementById('bookSelect').addEventListener('change', e => {assocState.selectedBook = parseInt(e.target.value); renderAssociationHome()});
+  document.getElementById('bookSelect').addEventListener('change', e => {setActiveBookId(parseInt(e.target.value)); renderAssociationHome()});
   document.getElementById('manageBooksBtn').addEventListener('click', renderBookManager);
   document.getElementById('wordCountSelect').addEventListener('change', e => {assocState.wordCount = parseInt(e.target.value)});
   document.getElementById('viewProgress').addEventListener('click', renderWordProgress);
@@ -901,8 +902,9 @@ async function renderAssociationHome(){
 async function startAssocMode(mode){
   assocMode = mode;
   try{
-    await ensureAssocBooks();
-    const data = await apiFetch('/api/vocab/books/' + assocState.selectedBook + '/words');
+    await ensureBooks();
+    if(!getActiveBookId()) return showToast('请先创建词汇书');
+    const data = await apiFetch('/api/vocab/books/' + getActiveBookId() + '/words');
     if(data.error) throw new Error(data.error);
     const words = data.words || [];
     if(!words.length) return showToast('词汇书为空，请先添加单词');
@@ -1044,23 +1046,24 @@ let _mgmtViewing = null;
 async function renderBookManager(){
   try{
     const data = await apiFetch('/api/vocab/books');
-    assocState.books = data.books || [];
+    globalBooks = data.books || [];
+    syncActiveBookId();
   }catch{}
 
   if(!_mgmtViewing){
-    $app.innerHTML = '<div class="card"><div class="mgmt-header"><button class="btn-back" id="mgmtBack">← 返回</button><h3>我的词汇书</h3></div><div class="mgmt-add"><input id="newBookInput" placeholder="输入新词汇书名称"><button id="newBookBtn">新建</button></div><div class="mgmt-list">' + assocState.books.map(n => '<div class="mgmt-item" data-book="' + n.id + '"><div class="mi-info"><div class="mi-title">' + (n.is_default ? '📖' : '📓') + ' ' + n.name + '</div><div class="mi-sub">' + n.wordCount + ' 个词</div></div><div class="mi-actions"><button class="edit" data-action="view-book">编辑</button>' + (n.is_default ? '' : '<button data-action="del-book">删除</button>') + '</div></div>').join('') + (assocState.books.length === 0 ? '<div class="empty-note">还没有词汇书</div>' : '') + '</div></div>';
+    $app.innerHTML = '<div class="card"><div class="mgmt-header"><button class="btn-back" id="mgmtBack">← 返回</button><h3>我的词汇书</h3></div><div class="mgmt-add"><input id="newBookInput" placeholder="输入新词汇书名称"><button id="newBookBtn">新建</button></div><div class="mgmt-list">' + globalBooks.map(n => '<div class="mgmt-item" data-book="' + n.id + '"><div class="mi-info"><div class="mi-title">' + (n.is_default ? '📖' : '📓') + ' ' + n.name + '</div><div class="mi-sub">' + n.wordCount + ' 个词</div></div><div class="mi-actions"><button class="edit" data-action="view-book">编辑</button>' + (n.is_default ? '' : '<button data-action="del-book">删除</button>') + '</div></div>').join('') + (globalBooks.length === 0 ? '<div class="empty-note">还没有词汇书</div>' : '') + '</div></div>';
 
-    document.getElementById('mgmtBack').addEventListener('click', () => {_mgmtViewing = null; renderAssociationHome()});
+    document.getElementById('mgmtBack').addEventListener('click', () => {_mgmtViewing = null; currentPage === 'home' ? renderHome() : renderAssociationHome()});
     document.getElementById('newBookBtn').addEventListener('click', async () => {
       const name = document.getElementById('newBookInput').value.trim();
       if(!name) return alert('请输入名称');
-      try{await apiFetch('/api/vocab/books', {method:'POST', body:JSON.stringify({name})}); renderBookManager()}catch{alert('创建失败')}
+      try{await apiFetch('/api/vocab/books', {method:'POST', body:JSON.stringify({name})}); invalidateBookCache(); renderBookManager()}catch{alert('创建失败')}
     });
     document.querySelectorAll('[data-action="del-book"]').forEach(el => {
       el.addEventListener('click', async e => {
         e.stopPropagation();
         const id = el.closest('[data-book]').dataset.book;
-        if(confirm('确定删除？')){try{await apiFetch('/api/vocab/books/' + id, {method:'DELETE'}); renderBookManager()}catch{alert('删除失败')}}
+        if(confirm('确定删除？')){try{await apiFetch('/api/vocab/books/' + id, {method:'DELETE'}); invalidateBookCache(); renderBookManager()}catch{alert('删除失败')}}
       });
     });
     document.querySelectorAll('[data-action="view-book"]').forEach(el => {
@@ -1070,27 +1073,28 @@ async function renderBookManager(){
       el.addEventListener('click', () => {_mgmtViewing = parseInt(el.dataset.book); renderBookManager()});
     });
   }else{
-    const book = assocState.books.find(b => b.id === _mgmtViewing);
+    const book = globalBooks.find(b => b.id === _mgmtViewing);
     if(!book){_mgmtViewing = null; renderBookManager(); return}
     let words = [];
     try{const d = await apiFetch('/api/vocab/books/' + _mgmtViewing + '/words'); words = d.words || []}catch{}
 
-    $app.innerHTML = '<div class="card"><div class="mgmt-header"><button class="btn-back" id="mgmtBack">← 返回</button><h3>' + (book.is_default ? '📖' : '📓') + ' ' + book.name + '</h3><span style="font-size:13px;color:var(--text-dim)">' + words.length + ' 词</span></div><div class="word-add-row"><input id="wordEn" placeholder="英文"><input id="wordZh" placeholder="中文"><button id="addWordBtn">添加</button></div><div class="word-list">' + (words.length === 0 ? '<div class="empty-note">还没有单词</div>' : words.map((w, i) => '<div class="wl-item"><div><span class="wl-word">' + w.word_en + '</span><span class="wl-zh">' + w.word_zh + '</span></div>' + (book.is_default ? '' : '<button class="wl-del" data-word="' + w.word_en + '">✕</button>') + '</div>').join('')) + '</div>' + (book.is_default ? '<div style="font-size:12px;color:#d0d0d0;text-align:center;margin-top:12px">默认词汇书不可删除单词</div>' : '') + '</div>';
+    $app.innerHTML = '<div class="card"><div class="mgmt-header"><button class="btn-back" id="mgmtBack">← 返回</button><h3>' + (book.is_default ? '📖' : '📓') + ' ' + book.name + '</h3><span style="font-size:13px;color:var(--text-dim)">' + words.length + ' 词</span></div><div class="word-add-row"><input id="wordEn" placeholder="英文"><input id="wordZh" placeholder="中文"><button id="addWordBtn">添加</button></div><div class="word-list">' + (words.length === 0 ? '<div class="empty-note">还没有单词</div>' : words.map(w => {
+      const tag = isWordleEligible(w.word_en) ? '<span class="wl-wordle-tag">Wordle</span>' : '';
+      return '<div class="wl-item"><div><span class="wl-word">' + w.word_en + tag + '</span><span class="wl-zh">' + w.word_zh + '</span></div><button class="wl-del" data-word="' + w.word_en + '">✕</button></div>';
+    }).join('')) + '</div></div>';
 
     document.getElementById('mgmtBack').addEventListener('click', () => {_mgmtViewing = null; renderBookManager()});
     document.getElementById('addWordBtn').addEventListener('click', async () => {
       const en = document.getElementById('wordEn').value.trim(), zh = document.getElementById('wordZh').value.trim();
       if(!en || !zh) return alert('请填写英文和中文');
-      try{await apiFetch('/api/vocab/books/' + _mgmtViewing + '/words', {method:'POST', body:JSON.stringify({en, zh})}); renderBookManager()}catch{alert('添加失败')}
+      try{await apiFetch('/api/vocab/books/' + _mgmtViewing + '/words', {method:'POST', body:JSON.stringify({en, zh})}); invalidateBookCache(); renderBookManager()}catch{alert('添加失败')}
     });
-    if(!book.is_default){
-      document.querySelectorAll('.wl-del').forEach(el => {
-        el.addEventListener('click', async () => {
-          const word = el.dataset.word;
-          try{await apiFetch('/api/vocab/books/' + _mgmtViewing + '/words/' + encodeURIComponent(word), {method:'DELETE'}); renderBookManager()}catch{alert('删除失败')}
-        });
+    document.querySelectorAll('.wl-del').forEach(el => {
+      el.addEventListener('click', async () => {
+        const word = el.dataset.word;
+        try{await apiFetch('/api/vocab/books/' + _mgmtViewing + '/words/' + encodeURIComponent(word), {method:'DELETE'}); invalidateBookCache(); renderBookManager()}catch{alert('删除失败')}
       });
-    }
+    });
   }
 }
 
@@ -1206,8 +1210,8 @@ async function renderDetectiveMenu(){
 
   $app.innerHTML =
     '<div class="detective-menu-card"><h2>🔍 单词侦探</h2><p class="subtitle">Each case is a word mystery.<br>Use the fewest clues to score big.</p>' +
-    '<button class="detective-btn" data-mode="daily"><span class="btn-icon">📅</span><span class="btn-title">Daily Cases</span><span class="btn-desc">5 hand-picked words refreshed daily</span></button>' +
-    '<button class="detective-btn" data-mode="random"><span class="btn-icon">🎲</span><span class="btn-title">Random Investigation</span><span class="btn-desc">10 random TOEFL words per round</span></button>' +
+    '<button class="detective-btn" data-mode="daily"><span class="btn-icon">📅</span><span class="btn-title">Daily Cases</span><span class="btn-desc">5 words from your vocab book, refreshed daily</span></button>' +
+    '<button class="detective-btn" data-mode="random"><span class="btn-icon">🎲</span><span class="btn-title">Random Investigation</span><span class="btn-desc">10 random words from your vocab book</span></button>' +
     '<button class="detective-btn" data-mode="marathon"><span class="btn-icon">🏃</span><span class="btn-title">Endless Marathon</span><span class="btn-desc">Keep going until you miss 3</span></button>' +
     '</div>' +
     '<div class="history-card"><h3>Recent Cases</h3><div id="history-list">' +
@@ -1220,7 +1224,23 @@ async function renderDetectiveMenu(){
   });
 }
 
-function startDetectiveGame(mode){
+async function startDetectiveGame(mode){
+  const minRequired = mode === 'daily' ? 5 : mode === 'random' ? 10 : 1;
+  let pool;
+  try{
+    await ensureBooks();
+    if(!getActiveBookId()){showToast('请先创建词汇书'); return}
+    const words = await loadActiveBookWords();
+    pool = words.map(w => w.en);
+    if(pool.length < minRequired){
+      showToast('词汇书至少需要 ' + minRequired + ' 个单词');
+      return;
+    }
+  }catch(e){
+    showToast(e.message || '加载词汇书失败');
+    return;
+  }
+
   detectiveState = {mode, words:[], index:0, results:[], currentWord:null, currentData:null, cluesRevealed:0, maxClues:5, lives:3, combo:0, score:0, totalStars:0, answered:false};
   if(mode === 'daily'){
     const today = new Date().toDateString();
@@ -1229,12 +1249,12 @@ function startDetectiveGame(mode){
     const rng = s => {s = (s * 16807 + 0) % 2147483647; return s};
     let s = seed;
     const indices = new Set();
-    while(indices.size < 5){s = rng(s); indices.add(s % DETECTIVE_WORDS.length)}
-    detectiveState.words = [...indices].map(i => DETECTIVE_WORDS[i]);
+    while(indices.size < 5){s = rng(s); indices.add(s % pool.length)}
+    detectiveState.words = [...indices].map(i => pool[i]);
   }else if(mode === 'random'){
-    detectiveState.words = shuffle(DETECTIVE_WORDS).slice(0, 10);
+    detectiveState.words = shuffle(pool).slice(0, 10);
   }else{
-    detectiveState.words = shuffle(DETECTIVE_WORDS);
+    detectiveState.words = shuffle(pool);
   }
   loadNextDetectiveWord();
 }
@@ -1517,24 +1537,53 @@ function evaluateWordle(guess, solution){
   return result;
 }
 
-function getWordleDailyWord(){
+function getWordleDailyWordFromPool(pool){
   const date = getToday();
   let seed = 0;
   for(let i = 0; i < date.length; i++) seed = ((seed << 5) - seed + date.charCodeAt(i)) | 0;
   seed = seed < 0 ? -seed : seed;
-  return WORDLE_ANSWERS[seed % WORDLE_ANSWERS.length];
+  return pool[seed % pool.length];
+}
+
+function renderWordleBlocked(title, msg){
+  $app.innerHTML = '<div class="card" style="text-align:center;padding:32px 20px"><div style="font-size:48px;margin-bottom:12px">📖</div><div style="font-size:18px;font-weight:700;margin-bottom:8px">' + title + '</div><div style="color:var(--text-dim);font-size:14px;margin-bottom:20px">' + msg + '</div><button class="btn-primary" id="wordleBlockedManage">管理词汇书</button><button class="btn-secondary" id="wordleBlockedHome" style="margin-top:8px">返回首页</button></div>';
+  const manageBtn = document.getElementById('wordleBlockedManage');
+  if(manageBtn) manageBtn.addEventListener('click', renderBookManager);
+  const homeBtn = document.getElementById('wordleBlockedHome');
+  if(homeBtn) homeBtn.addEventListener('click', () => navigate('home'));
 }
 
 async function renderWordleGame(){
   if(!wordleInitialized){
-    wordleState.solution = getWordleDailyWord();
-    if(authToken){
-      try{
-        const data = await apiFetch('/api/today');
-        if(data.word && WORDLE_ANSWERS.includes(data.word)) wordleState.solution = data.word;
-      }catch{}
+    try{
+      await ensureBooks();
+      if(!getActiveBookId()){
+        renderWordleBlocked('请先创建词汇书', '前往管理页面创建词汇书并添加单词');
+        return;
+      }
+      wordlePool = await loadWordleVocabPool();
+      if(wordlePool.length === 0){
+        renderWordleBlocked('没有可用的 5 字母词', '请在词汇书中添加 5 字母英文单词（仅小写字母）。建议至少 5 个以改善体验。');
+        return;
+      }
+      wordlePoolSet = new Set(wordlePool);
+      const bookId = getActiveBookId();
+      wordleState.solution = getWordleDailyWordFromPool(wordlePool);
+      if(authToken){
+        try{
+          const data = await apiFetch('/api/today?bookId=' + bookId);
+          if(data.error === 'no_wordle_words'){
+            renderWordleBlocked('没有可用的 5 字母词', '请在词汇书中添加 5 字母英文单词');
+            return;
+          }
+          if(data.word && wordlePoolSet.has(data.word)) wordleState.solution = data.word;
+        }catch{}
+      }
+      wordleInitialized = true;
+    }catch(e){
+      renderWordleBlocked('加载失败', e.message || '无法加载 Wordle 词库');
+      return;
     }
-    wordleInitialized = true;
   }
   renderWordleBoard();
   renderWordleKeyboard();
@@ -1543,7 +1592,9 @@ async function renderWordleGame(){
 function renderWordleBoard(){
   if(!isWordleInputAllowed()) return;
   $app.innerHTML =
+    renderWordlePoolBarHtml() +
     '<div class="wordle-container"><div class="wordle-board" id="wordle-board"></div><div class="wordle-keyboard" id="wordle-keyboard"></div></div>';
+  bindWordlePoolBar();
 
   const board = document.getElementById('wordle-board');
   for(let r = 0; r < 6; r++){
@@ -1615,7 +1666,9 @@ function handleWordleKey(key){
 
 async function submitWordleGuess(guess){
   const lower = guess.toLowerCase();
-  const evals = evaluateWordle(lower, wordleState.solution);
+  const evals = wordlePoolSet && !wordlePoolSet.has(lower)
+    ? ['absent', 'absent', 'absent', 'absent', 'absent']
+    : evaluateWordle(lower, wordleState.solution);
   wordleState.guesses[wordleState.rowIndex] = lower;
   wordleState.evaluations[wordleState.rowIndex] = evals;
   flipWordleRow(wordleState.rowIndex, () => {

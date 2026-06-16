@@ -148,6 +148,25 @@ function initDB() {
   try { db.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch {}
   try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL"); } catch {}
   try { db.exec("ALTER TABLE users ADD COLUMN is_premium INTEGER DEFAULT 0"); } catch {}
+  try { db.exec("ALTER TABLE user_stats ADD COLUMN selected_book_id INTEGER"); } catch {}
+
+  const dailyCols = db.prepare("PRAGMA table_info(daily_word)").all();
+  if (!dailyCols.some((c) => c.name === "book_id")) {
+    db.exec(`
+      CREATE TABLE daily_word_new (
+        user_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        book_id INTEGER NOT NULL DEFAULT 0,
+        word TEXT NOT NULL,
+        PRIMARY KEY (user_id, date, book_id),
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      );
+      INSERT INTO daily_word_new (user_id, date, book_id, word)
+        SELECT user_id, date, 0, word FROM daily_word;
+      DROP TABLE daily_word;
+      ALTER TABLE daily_word_new RENAME TO daily_word;
+    `);
+  }
 
   const createUser = db.prepare(`
     INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, ?)
@@ -333,13 +352,22 @@ function getAllWordMemory(userId) {
   ).all(userId);
 }
 
-function getDailyWordForUser(userId, date) {
-  const row = db.prepare("SELECT word FROM daily_word WHERE user_id = ? AND date = ?").get(userId, date);
+function getDailyWordForUser(userId, date, bookId) {
+  const row = db.prepare("SELECT word FROM daily_word WHERE user_id = ? AND date = ? AND book_id = ?").get(userId, date, bookId);
   return row ? row.word : null;
 }
 
-function setDailyWordForUser(userId, date, word) {
-  db.prepare("INSERT OR REPLACE INTO daily_word (user_id, date, word) VALUES (?, ?, ?)").run(userId, date, word);
+function setDailyWordForUser(userId, date, bookId, word) {
+  db.prepare("INSERT OR REPLACE INTO daily_word (user_id, date, book_id, word) VALUES (?, ?, ?, ?)").run(userId, date, bookId, word);
+}
+
+function getSelectedBookId(userId) {
+  const row = db.prepare("SELECT selected_book_id FROM user_stats WHERE user_id = ?").get(userId);
+  return row && row.selected_book_id ? Number(row.selected_book_id) : null;
+}
+
+function setSelectedBookId(userId, bookId) {
+  db.prepare("UPDATE user_stats SET selected_book_id = ? WHERE user_id = ?").run(bookId, userId);
 }
 
 function getUserByEmail(email) {
@@ -385,19 +413,15 @@ function incrementDailyPlayCount(userId, date) {
 
 // ─── Vocab Books (Alice Mode) ────────────────────────────────────────────────
 
-function initDefaultBook(userId, toeflWords) {
+function initDefaultBook(userId) {
   const existing = db.prepare("SELECT id FROM vocab_books WHERE user_id = ? AND is_default = 1").get(userId);
-  if (existing) return existing.id;
-  const stmt = db.prepare("INSERT INTO vocab_books (user_id, name, is_default) VALUES (?, ?, 1)");
-  const result = stmt.run(userId, "托福核心词汇");
+  if (existing) return Number(existing.id);
+  const result = db.prepare("INSERT INTO vocab_books (user_id, name, is_default) VALUES (?, ?, 1)").run(userId, "我的词汇");
   const bookId = Number(result.lastInsertRowid);
-  const wordStmt = db.prepare("INSERT INTO vocab_book_words (book_id, word_en, word_zh, sort_order) VALUES (?, ?, ?, ?)");
-  const insertMany = db.transaction((words) => {
-    for (let i = 0; i < words.length; i++) {
-      wordStmt.run(bookId, words[i].en, words[i].zh, i);
-    }
-  });
-  insertMany(toeflWords);
+  const pref = db.prepare("SELECT selected_book_id FROM user_stats WHERE user_id = ?").get(userId);
+  if (!pref || !pref.selected_book_id) {
+    db.prepare("UPDATE user_stats SET selected_book_id = ? WHERE user_id = ?").run(bookId, userId);
+  }
   return bookId;
 }
 
@@ -434,15 +458,15 @@ function deleteBook(bookId, userId) {
 }
 
 function addWordToBook(bookId, wordEn, wordZh) {
+  const en = wordEn.toLowerCase().trim();
+  const zh = wordZh.trim();
   const maxOrder = db.prepare("SELECT COALESCE(MAX(sort_order), 0) as max_order FROM vocab_book_words WHERE book_id = ?").get(bookId);
-  db.prepare("INSERT OR IGNORE INTO vocab_book_words (book_id, word_en, word_zh, sort_order) VALUES (?, ?, ?, ?)").run(bookId, wordEn, wordZh, maxOrder.max_order + 1);
+  db.prepare("INSERT OR IGNORE INTO vocab_book_words (book_id, word_en, word_zh, sort_order) VALUES (?, ?, ?, ?)").run(bookId, en, zh, maxOrder.max_order + 1);
 }
 
 function removeWordFromBook(bookId, wordEn) {
-  const book = db.prepare("SELECT is_default FROM vocab_books WHERE id = ?").get(bookId);
-  if (book && book.is_default) return false;
-  db.prepare("DELETE FROM vocab_book_words WHERE book_id = ? AND word_en = ?").run(bookId, wordEn);
-  return true;
+  const result = db.prepare("DELETE FROM vocab_book_words WHERE book_id = ? AND word_en = ?").run(bookId, wordEn);
+  return result.changes > 0;
 }
 
 function getBookWordCount(bookId) {
@@ -612,6 +636,8 @@ module.exports = {
   getAllWordMemory,
   getDailyWordForUser,
   setDailyWordForUser,
+  getSelectedBookId,
+  setSelectedBookId,
   createResetToken,
   getResetByToken,
   markResetUsed,
