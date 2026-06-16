@@ -559,6 +559,9 @@ let authToken = localStorage.getItem(LS_TOKEN);
 let authUser = null;
 let currentPage = 'home';
 let dashboardData = null;
+let wordleState = {date:getToday(), solution:null, rowIndex:0, guesses:[], evaluations:[], gameStatus:'playing'};
+let wordleStats = {played:0, wins:0, currentStreak:0, maxStreak:0, distribution:{1:0,2:0,3:0,4:0,5:0,6:0}};
+let wordleInitialized = false;
 
 const $app = document.getElementById('app');
 const $header = document.getElementById('mainHeader');
@@ -595,9 +598,26 @@ function resetAssocState(){
   assocState = {phase:null, wordList:[], currentIdx:0, reviewIdx:0, entries:{}, reviewResults:[], wordCount:10, selectedBook:null, books:[]};
 }
 
+function resetWordleState(){
+  wordleState = {date:getToday(), solution:null, rowIndex:0, guesses:[], evaluations:[], gameStatus:'playing'};
+  wordleStats = {played:0, wins:0, currentStreak:0, maxStreak:0, distribution:{1:0,2:0,3:0,4:0,5:0,6:0}};
+  wordleInitialized = false;
+}
+
+function clearLegacyWordleStorage(){
+  ['wordle_data', 'wordle_stats', 'wordle_token'].forEach(k => localStorage.removeItem(k));
+}
+
+function resetSessionState(){
+  resetAssocState();
+  resetWordleState();
+  currentPage = 'auth';
+}
+
 function logout(){
   authToken = null; authUser = null; localStorage.removeItem(LS_TOKEN);
-  resetAssocState();
+  clearLegacyWordleStorage();
+  resetSessionState();
   $header.style.display = 'none';
   $bottomNav.style.display = 'none';
   renderAuth();
@@ -622,12 +642,19 @@ function navigate(page){
 }
 
 function renderAuth(){
+  currentPage = 'auth';
   $header.style.display = 'none';
   $bottomNav.style.display = 'none';
   renderAuthLogin();
 }
 
+function isWordleInputAllowed(){
+  return !!(authToken && authUser && currentPage === 'wordle' && $header.style.display !== 'none');
+}
+
 function renderAuthLogin(err){
+  currentPage = 'auth';
+  resetWordleState();
   $app.innerHTML = '<div class="auth-wrap"><div class="logo"><h1>📚 英语词汇学习</h1><p>TOEFL 词汇 · 多种学习模式</p></div><div class="auth-box"><h3>登录</h3>' +
     (err ? '<div class="auth-error">' + err + '</div>' : '') +
     '<div class="field"><label>用户名</label><input id="loginUser" placeholder="输入用户名"></div>' +
@@ -643,7 +670,7 @@ function renderAuthLogin(err){
       if(data.error) return renderAuthLogin(data.error);
       authToken = data.token; authUser = data.user;
       localStorage.setItem(LS_TOKEN, authToken);
-      resetAssocState();
+      resetSessionState();
       enterApp();
     }catch{renderAuthLogin('服务器不可用')}
   });
@@ -652,6 +679,8 @@ function renderAuthLogin(err){
 }
 
 function renderAuthRegister(err){
+  currentPage = 'auth';
+  resetWordleState();
   $app.innerHTML = '<div class="auth-wrap"><div class="logo"><h1>📚 英语词汇学习</h1><p>TOEFL 词汇 · 多种学习模式</p></div><div class="auth-box"><h3>注册</h3>' +
     (err ? '<div class="auth-error">' + err + '</div>' : '') +
     '<div class="field"><label>用户名</label><input id="regUser" placeholder="输入用户名"></div>' +
@@ -673,7 +702,7 @@ function renderAuthRegister(err){
       if(data.error) return renderAuthRegister(data.error);
       authToken = data.token; authUser = data.user;
       localStorage.setItem(LS_TOKEN, authToken);
-      resetAssocState();
+      resetSessionState();
       enterApp();
     }catch{renderAuthRegister('服务器不可用')}
   });
@@ -1313,10 +1342,6 @@ async function showDetectiveResult(){
   document.getElementById('backMenuBtn').addEventListener('click', renderDetectiveMenu);
 }
 
-let wordleState = {date:getToday(), solution:null, rowIndex:0, guesses:[], evaluations:[], gameStatus:'playing'};
-let wordleStats = {played:0, wins:0, currentStreak:0, maxStreak:0, distribution:{1:0,2:0,3:0,4:0,5:0,6:0}};
-let wordleInitialized = false;
-
 function evaluateWordle(guess, solution){
   const result = Array(5).fill('absent');
   const solArr = solution.split('');
@@ -1351,6 +1376,7 @@ async function renderWordleGame(){
 }
 
 function renderWordleBoard(){
+  if(!isWordleInputAllowed()) return;
   $app.innerHTML =
     '<div class="wordle-container"><div class="wordle-board" id="wordle-board"></div><div class="wordle-keyboard" id="wordle-keyboard"></div></div>';
 
@@ -1407,6 +1433,7 @@ function renderWordleKeyboard(){
 }
 
 function handleWordleKey(key){
+  if(!isWordleInputAllowed()) return;
   if(wordleState.gameStatus !== 'playing') return;
   if(key === 'enter'){
     const cur = wordleState.guesses[wordleState.rowIndex] || '';
@@ -1473,7 +1500,11 @@ function showWordleResult(){
 }
 
 document.addEventListener('keydown', e => {
-  if(currentPage !== 'wordle') return;
+  const onAuthScreen = $header.style.display === 'none' || currentPage === 'auth' || !!document.getElementById('loginUser') || !!document.getElementById('regUser');
+  if(onAuthScreen) return;
+  if(!isWordleInputAllowed()) return;
+  const activeTag = document.activeElement?.tagName;
+  if(activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
   if(document.querySelector('.modal-overlay')) return;
   if(e.key === 'Enter') handleWordleKey('enter');
   else if(e.key === 'Backspace') handleWordleKey('backspace');
